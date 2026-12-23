@@ -1,69 +1,58 @@
-# NETWORK_PROTOCOL.md
-# HTTP 与 WebSocket 协议基线
+# 局域网通信协议 v1
 
-协议版本：`v1`。字段命名建议统一 camelCase；所有时间使用 UTC epoch milliseconds 或 ISO-8601，项目内必须统一一种格式并写入测试。
+协议版本用整数 `1` 表示，文档版号独立维护。本版字段、状态版本和连接替换是 [ADR 002](adr/002-protocol.md) 的候选契约。房主与网页应使用同一组测试样例。
 
-## 1. HTTP 路由
+## 通信边界
 
-| Method | Path | 用途 |
+| 通道 | 职责 | 详细约定 |
 |---|---|---|
-| GET | `/` | 玩家 SPA |
-| GET | `/api/health` | 服务健康状态 |
-| GET | `/api/room` | 可公开展示的房间摘要 |
-| POST | `/api/join` | 使用 join token 和昵称加入 |
-| POST | `/api/reconnect` | 使用玩家恢复凭证恢复会话 |
-| POST | `/api/leave` | 主动离开 |
-| GET | `/api/config` | 客户端所需公开配置 |
-| GET | `/ws` | WebSocket 升级 |
+| HTTP | 加载资源、校验房间、加入、恢复、离开 | [路由与响应](API_SPEC.md) |
+| WebSocket | 身份绑定、准备、动作、广播、重连后同步 | [消息载荷与时序](WEBSOCKET_SPEC.md) |
+| 房主应用内调用 | 管理命令和房主玩家动作分别授权 | [状态转换](STATE_MACHINE.md) |
 
-所有请求校验 Content-Type、长度、字段类型和状态；错误响应包含稳定 errorCode、message 和 requestId（若可用）。
+字段采用 camelCase，时间为 UTC Unix 毫秒整数。服务端决定截止时间和动作顺序，客户端时间仅作诊断。客户端不得自报操作者的身份、角色、席位或权限。动作目标可以是其他玩家的公开 ID。
 
-## 2. WebSocket 信封
+## 通用规则
 
-```json
-{
-  "protocolVersion": 1,
-  "type": "game.action",
-  "requestId": "random-unique-id",
-  "timestamp": 1800000000000,
-  "payload": {}
-}
-```
+1. 使用 UTF-8 JSON。操作携带唯一 requestId，响应回传相同值。请求无法解析、主动推送或无关联请求时可为 null。
+2. 消息体先验证长度、类型、版本和字段，再检查连接身份和房间归属。通过鉴权后查找该会话的去重记录，首次请求才检查当前对局、阶段和业务权限。
+3. 同一有效会话的写操作以 requestId 去重，结果保留至会话结束。相同请求重发返回原结果，不再次执行。请求体按业务字段比较，忽略传输时间。复用 ID 发送不同内容返回 REQUEST_ID_CONFLICT。
+4. 鉴权与去重后，按服务端当前状态裁决。每次变更只提交一次。拒绝的动作不改变版本或分数。客户端以最新完整快照为准。旧结果不得覆盖新状态。
+5. 未知类型明确报错。可选字段兼容扩展，必填字段或语义不兼容时提高协议版本并记录兼容、升级和回退策略。
 
-身份由已鉴权连接上下文确定，不信任客户端传入的 playerId/role/seatIndex。
+## 稳定错误码
 
-## 3. 客户端消息
+HTTP 使用下表的状态码。WebSocket 使用相同业务码，不携带 HTTP 状态。message 面向用户，程序只判断 errorCode。
 
-- `session.hello`：建立连接后的协议协商/凭证验证。
-- `player.ready`：准备状态变更。
-- `game.action`：提交游戏动作。
-- `host.command`：房主管理命令，必须管理权限。
-- `session.ping`：心跳。
+| HTTP | errorCode | 客户端处理 |
+|---|---|---|
+| 400 | INVALID_REQUEST、UNSUPPORTED_PROTOCOL | 修正参数或提示刷新匹配版本的页面 |
+| 401 | INVALID_JOIN_TOKEN、SESSION_EXPIRED | 清除失效凭证，重新取得授权 |
+| 403 | NOT_AUTHORIZED、PLAYER_KICKED | 停止越权操作或离开房间 |
+| 404 | ROOM_NOT_FOUND、PLAYER_NOT_FOUND | 核对房间地址或重新同步 |
+| 409 | ROOM_FULL、ROOM_LOCKED、ROOM_CLOSED | 提示房主处理，已关房时结束重试 |
+| 409 | INVALID_STATE、INVALID_PHASE、STALE_MATCH、NOT_YOUR_TURN | 拉取最新快照，禁止自动重放过时动作 |
+| 409 | REQUEST_ID_CONFLICT、DUPLICATE_REQUEST、SESSION_REPLACED | 检查请求 ID，旧连接停止重试 |
+| 413 | MESSAGE_TOO_LARGE | 减少输入，禁止循环重试 |
+| 415 | UNSUPPORTED_MEDIA_TYPE | 修正请求格式 |
+| 422 | INVALID_ACTION、NICKNAME_TAKEN | 展示规则原因或提示修改昵称 |
+| 429 | RATE_LIMITED | 延后再试 |
+| 500 / 503 | INTERNAL_ERROR、SERVER_BUSY | 保留当前视图，提示稍后重试 |
 
-## 4. 服务端消息
+DUPLICATE_REQUEST 仅用于尚未建立玩家会话的重复加入。会话内的相同写请求返回首次结果。房间已停止监听时可能没有 HTTP 响应，此时显示连接中断，不能推断已关房。
 
-- `session.accepted`
-- `room.snapshot`
-- `game.public_state`
-- `game.private_state`
-- `game.host_view_state`
-- `game.action_result`
-- `session.error`
-- `session.reconnect_required`
-- `session.pong`
+## 建议试验参数
 
-## 5. 必须实现的语义
+以下是联调起点，均可配置。阶段 03 记录实际生效值，阶段 08 用真机结果复核，不能当作实测结论。
 
-- 每条操作消息都有 requestId；同一会话内重复 requestId 返回首次处理结果，不重复执行。
-- 每个状态更新带 stateVersion。
-- 客户端不得直接写入权威状态。
-- 公开状态、玩家私密状态、主持状态分别构造和发送。
-- 消息最大体积、频率、昵称长度、文本长度均有上限并配置化。
-- 未知消息类型返回协议错误，不导致服务崩溃。
-- 连接身份与权限在服务端上下文绑定。
-- 重连成功后发送接收者可见的完整快照。
-- 协议破坏性变更必须升级协议版本并提供兼容策略。
+| 参数 | 试验值 | 超限行为 |
+|---|---|---|
+| 握手期限、心跳间隔、失联阈值 | 5、10、30 秒 | 未鉴权关闭，失联进入恢复期 |
+| 恢复期 | 断开起 120 秒 | 到期撤销，按房间状态处理席位 |
+| 自动重试间隔 | 1、2、4、8 秒，随后每 8 秒 | 到期、终止通知或用户取消后停止 |
+| 昵称、普通文本 | 1 至 16、最多 256 个 Unicode 码点 | 规范化后校验，拒绝非法输入 |
+| 客户端请求、服务端快照 | 每条 16 KiB、128 KiB | 拒绝超限，快照超限记录脱敏诊断 |
+| 玩家写操作、加入请求 | 每会话每秒 10 次，每来源每分钟 30 次 | 超限返回 RATE_LIMITED |
+| 连接 | 每席位 1 条有效连接，最多 16 条待鉴权连接 | 拒绝超量待鉴权连接 |
 
-## 6. 错误码建议
-
-`INVALID_REQUEST`、`UNSUPPORTED_PROTOCOL`、`ROOM_NOT_FOUND`、`ROOM_CLOSED`、`ROOM_FULL`、`INVALID_JOIN_TOKEN`、`SESSION_EXPIRED`、`NOT_AUTHORIZED`、`INVALID_STATE`、`INVALID_ACTION`、`RATE_LIMITED`、`DUPLICATE_REQUEST`、`SERVER_BUSY`、`INTERNAL_ERROR`。
+阶段 02 即启用基本输入、连接、鉴权和去重保护。阶段 03 补齐异常路径、恢复窗口和可配置限流。

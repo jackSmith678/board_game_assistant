@@ -1,6 +1,14 @@
-{\rtf1\ansi\ansicpg936\cocoartf2907
-\cocoatextscaling0\cocoaplatform0{\fonttbl}
-{\colortbl;\red255\green255\blue255;}
-{\*\expandedcolortbl;;}
-\margl1440\margr1440\vieww11520\viewh8400\viewkind0
-}
+# 多人离线桌游平台
+
+房主在 Android 或 iPhone 上打开 Flutter 应用，在局域网内创建房间。其他人用手机浏览器扫码或输入地址加入，无需安装应用、登录账号或连接互联网。房主可以参与游戏，也可以只主持。
+
+仓库目前处于设计与验证准备阶段。这里提供产品需求、工程规范和验收任务。可运行工程、安装包与真机验证结果尚未交付。
+
+## 从哪里开始
+
+- 了解产品范围、技术栈和交付标准，请读 [项目规范](docs/PROJECT_SPEC.md)。
+- 查找协议、状态机、游戏规则和全部阶段，请读 [文档索引](docs/README.md)。
+- 开始开发前，先核对 [项目进度](docs/reports/PROGRESS.md) 和 [待确认决策](docs/REQUIREMENTS_DECISIONS.md)。
+- 第一项任务是 [阶段 00 真机可行性验证](docs/PHASES/PHASE_00_POC.md)。先验证两类手机在无公网的局域网内提供页面和双向消息的能力。
+
+工程初始化及构建命令由阶段 01 随代码验证后补充。

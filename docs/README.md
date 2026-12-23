@@ -1,24 +1,36 @@
-# AI Agent 开发规范包
+# 多人离线桌游平台文档索引
 
-本包以《多人离线桌游平台_完整开发文档.docx》为产品与技术基线，进一步拆分为 Agent 可执行的阶段任务。
+文档版 1.1.0，通信协议 v1。项目按 00 至 09 共十个阶段推进。先查 [项目进度](reports/PROGRESS.md)，再阅读当前阶段的任务和验收标准。阶段通过并经负责人确认后，才进入下一阶段。
 
-## 使用方法
-1. 将本目录复制到项目仓库的 `docs/`。
-2. 保留 `PROJECT_SPEC.md` 为最高级约束。
-3. 首次让 Agent 阅读 `AGENT_START_PROMPT.md` 和所有基础规范。
-4. 从 `PHASES/PHASE_00_POC.md` 开始，一次只执行一个阶段。
-5. 每个阶段必须完成验收并输出报告，人工确认后再进入下一阶段。
+## 阅读路径
 
-## 文件说明
-- `PROJECT_SPEC.md`：产品不可变约束、技术基线、全局 DoD。
-- `ARCHITECTURE.md`：系统拓扑、模块职责、依赖边界。
-- `DATA_MODEL.md`：核心领域数据模型。
-- `NETWORK_PROTOCOL.md`：HTTP/WS 消息协议基线。
-- `SECURITY.md`：安全、权限、隐私与离线约束。
-- `TEST_STRATEGY.md`：测试层级、设备矩阵和全局验收。
-- `PHASES/`：10 个阶段的独立执行说明。
-- `AGENT_START_PROMPT.md`：可直接交给 Agent 的启动提示词。
-- `reports/`：进度和测试/阶段报告模板。
+| 需要解决的问题 | 阅读材料 |
+|---|---|
+| 产品范围与优先级 | [项目规范](PROJECT_SPEC.md) · [决策清单](REQUIREMENTS_DECISIONS.md) |
+| 系统如何分层 | [架构](ARCHITECTURE.md) · [数据模型](DATA_MODEL.md) · [状态机](STATE_MACHINE.md) |
+| 玩家如何加入、操作和恢复 | [协议总则](NETWORK_PROTOCOL.md) · [HTTP 接口](API_SPEC.md) · [WebSocket 消息](WEBSOCKET_SPEC.md) |
+| 权限、隐私与存储 | [安全边界](SECURITY.md) · [数据库设计](DATABASE_SCHEMA.md) |
+| 游戏开发 | [插件契约](GAME_PLUGIN_SPEC.md) · [数字竞猜](GAME_RULES/NUMBER_GUESS.md) · [原创卧底游戏](GAME_RULES/UNDERCOVER.md) |
+| 页面与验收 | [交互规范](DESIGN_SYSTEM.md) · [测试策略](TEST_STRATEGY.md) · [真机验证用例](POC_CHECKLIST.md) |
+| 开发与交付 | [执行流程](AGENT_START_PROMPT.md) · [阶段报告](reports/PHASE_REPORT_TEMPLATE.md) · [测试报告](reports/TEST_REPORT_TEMPLATE.md) |
 
-## 重要说明
-本规范是执行基线，不代替真机验证。iOS 后台运行、热点行为、路由器客户端隔离等平台/网络行为必须记录真实测试结果。任何规范变更均需 ADR。
+## 阶段与交付物
+
+| 阶段 | 本阶段应能独立验证的结果 |
+|---|---|
+| [00 技术验证](PHASES/PHASE_00_POC.md) | Android 与 iOS 真机提供离线网页和双向消息 |
+| [01 工程骨架](PHASES/PHASE_01_FOUNDATION.md) | 端到端构建、静态资源打包与 CI |
+| [02 房间系统](PHASES/PHASE_02_ROOM_SYSTEM.md) | 两台玩家手机加入，同步准备状态并收到关房通知 |
+| [03 实时通信](PHASES/PHASE_03_REALTIME.md) | 断线恢复、快照同步、去重、限流和协议兼容 |
+| [04 游戏引擎](PHASES/PHASE_04_GAME_ENGINE.md) | 数字竞猜验证从开局到结算的完整流程 |
+| [05 首款正式游戏](PHASES/PHASE_05_FIRST_GAME.md) | 3 至 10 人原创卧底游戏与两种房主模式 |
+| [06 游戏平台](PHASES/PHASE_06_GAME_PLATFORM.md) | 内容管理、数据库迁移与第二款正式游戏 |
+| [07 交互体验](PHASES/PHASE_07_UI_UX.md) | 双端主要流程与聚会场景走查 |
+| [08 质量验收](PHASES/PHASE_08_QUALITY.md) | 设备矩阵、隐私、压力与稳定性证据 |
+| [09 发布交付](PHASES/PHASE_09_RELEASE.md) | 可安装构建、授权清单、用户指南和回滚方案 |
+
+## 维护约定
+
+Markdown 是执行依据。[完整开发文档](多人离线桌游平台_完整开发文档.docx)供产品与技术评审，[AI Agent 执行规范](多人离线桌游平台_AI_Agent分阶段开发执行规范.docx)是同版 Markdown 的离线汇编。修订时先更新对应专题和阶段，再同步两份 Word。进度、报告和 ADR 状态以仓库中的最新记录为准。
+
+文档版号与通信协议版本分别维护。1.1.0 统一了阶段编号、报告路径、错误码和验收标准。待确认方案集中列在决策清单中，出现冲突按项目规范处理。

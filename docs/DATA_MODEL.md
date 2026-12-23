@@ -1,20 +1,22 @@
-# DATA_MODEL.md
 # 核心数据模型基线
 
-> 下列为概念字段与约束。具体语言类型、序列化命名和数据库映射由阶段 1/2 形成代码级 schema，并以测试锁定。
+本文规定领域语义。[ADR 002](adr/002-protocol.md) 提议的版本与会话设计适用于下文。阶段 01 至 02 落实类型与序列化，阶段 06 处理 SQLite 映射。线上字段用 camelCase，时间为 UTC 毫秒整数，ID 为不透明字符串。
 
 ## Room
+
 - roomId：随机唯一 ID
 - joinTokenHash：加入令牌摘要，不保存明文
 - status：creating / waiting / preparing / playing / paused / finished / closed
 - hostMode：player / spectator
-- hostId：房主管理身份
+- hostId 为管理身份，仅房主端持有。hostPlayerId 为可空的独立席位标识。
+- maxPlayers 为玩家席位上限。isLocked 只阻止新加入。roomCode 为展示用房间号。
 - gameId、gameVersion、gameOptions
 - players：按 seatIndex 排序
 - createdAt、updatedAt
 - stateVersion：单调递增的房间状态版本
 
 ## Player
+
 - playerId：服务端生成
 - nickname：服务端规范化和长度校验
 - avatarId：本地资源 ID
@@ -22,25 +24,30 @@
 - isReady
 - connectionStatus：connected / disconnected
 - joinedAt、lastSeenAt
-- sessionTokenHash：恢复凭证摘要
-- reconnectExpiresAt
+- 通过 playerId 关联一份有效玩家会话。公开列表只含 playerId、nickname、avatarId、seatIndex、isReady、connectionStatus。
 
 ## GameSession
-- gameId、gameVersion
-- phase
-- stateVersion
+
+- matchId 为每次成功开局生成的唯一 ID。同一房间再次开局必须更换。
+- gameId、gameVersion、gameOptions 与开局玩家席位快照在本局固定。
+- phase 和 phaseId 标识当前游戏阶段及其实例，重复进入同名阶段时更换 phaseId。
+- 对局引用 Room.stateVersion，不维护独立计数器。
 - authoritativeState：仅服务端持有
 - startedAt、updatedAt
 - result（finished 后生成）
 
-## Session / Token
+## Session 与凭证
+
+- 内部记录 sessionId、roomId、playerId、sessionTokenHash、activeConnectionId、reconnectExpiresAt、revokedAt 和请求去重结果。
+- 断线时保留座位并设置恢复期限，成功恢复后清除期限。连接替换与断开顺序见 [消息规范](WEBSOCKET_SPEC.md)。
 - 玩家 session token 与 room join token 分离。
 - 管理令牌只留在房主 App，不进入二维码、浏览器公开配置或玩家状态。
-- Token 使用密码学安全随机数；服务端保存摘要，比较使用安全方式。
+- Token 使用密码学安全随机数。服务端保存摘要，比较使用安全方式。
 - 退出/踢出/关闭房间后立即撤销相应凭证。
 
 ## 版本与快照
-- 每次权威状态变更递增 stateVersion。
+
+- 房间进入 waiting 时 stateVersion 为 1。每次成功的可见状态提交只递增一次。心跳、拒绝、重复请求与仅内部维护的时间戳不递增。
 - 客户端收到旧版本不得覆盖新版本。
-- 发现版本缺口时请求完整快照。
-- 快照必须按接收者身份裁剪，不得持久化或广播含有不必要私密信息的混合对象。
+- 发现版本缺口且未收到完整快照时发送 room.sync。
+- 快照必须按接收者身份裁剪，不得持久化或广播含有不必要私密信息的混合对象。见 [同步流程](STATE_MACHINE.md)。
