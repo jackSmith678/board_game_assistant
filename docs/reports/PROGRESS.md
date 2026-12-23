@@ -4,7 +4,7 @@
 
 | 阶段 | 状态 | 开始日期 | 完成日期 | 负责人 | 报告与备注 |
 |---|---|---|---|---|---|
-| [00 技术可行性验证](../PHASES/PHASE_00_POC.md) | 未开始 | | | | |
+| [00 技术可行性验证](../PHASES/PHASE_00_POC.md) | 待验收 | 2026-12-23 | | | [阶段报告](phase-00/PHASE_REPORT.md) · [真机记录](phase-00/TEST_REPORT.md)，自动化通过，等待双平台真机 |
 | [01 工程骨架与构建流水线](../PHASES/PHASE_01_FOUNDATION.md) | 未开始 | | | | |
 | [02 局域网服务与房间系统](../PHASES/PHASE_02_ROOM_SYSTEM.md) | 未开始 | | | | |
 | [03 实时通信与断线恢复](../PHASES/PHASE_03_REALTIME.md) | 未开始 | | | | |

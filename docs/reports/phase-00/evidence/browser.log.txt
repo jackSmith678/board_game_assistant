@@ -1,0 +1,18 @@
+同桌 玩家端 已连接 · WebSocket 连接测试  房主地址 127.0.0.1:8080  发送一条编号消息，核对房主手机上的回送记录。  发送测试消息 回送记录 #2 · 01:04:31 · 14 ms #1 · 01:04:31 · 35 ms  测试首页已载入 · 资源由房主提供  打开嵌套页面
+同桌 玩家端 已连接 · WebSocket 连接测试  房主地址 127.0.0.1:8080  发送一条编号消息，核对房主手机上的回送记录。  发送测试消息 回送记录 #2 · 01:04:31 · 16 ms #1 · 01:04:31 · 6 ms  嵌套页面已载入 · 资源由房主提供  返回首页
+{
+  resources: [
+    '/',
+    '/index-DJzZHc0U.js',
+    '/index-BxWYX2Bn.css',
+    '/dice.svg',
+    '/dice.svg',
+    '/check/nested',
+    '/index-DJzZHc0U.js',
+    '/index-BxWYX2Bn.css',
+    '/dice.svg',
+    '/dice.svg'
+  ],
+  blocked: [],
+  errors: []
+}

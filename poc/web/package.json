@@ -1,0 +1,13 @@
+{
+  "name": "lan-poc-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build --outDir ../host/assets/web --assetsDir . --emptyOutDir",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": { "vue": "^3.5.0" },
+  "devDependencies": { "typescript": "~5.9.3", "vite": "^7.3.0", "@vitejs/plugin-vue": "^6.0.0", "vue-tsc": "^3.2.0" }
+}

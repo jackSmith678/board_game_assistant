@@ -1,0 +1,27 @@
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  color: #143c35;
+  background: #f5f4ed;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+}
+main { max-width: 480px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px 36px }
+header { display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 750; margin: 8px 0 24px }
+header span { margin-left: auto; color: #586b64; font-size: 14px; font-weight: 500 }
+article { background: #fff; border-radius: 24px; padding: clamp(18px, 5vw, 28px); border: 1px solid #e0e4d9 }
+.status { color: #854618; background: #fff0d6; display: inline-block; padding: 4px 12px; font-size: 14px; border-radius: 18px }
+.online { color: #125847; background: #dcf3e8 }
+h1 { font-size: 30px; margin: 14px 0 6px }
+p { font-size: 15px; color: #53645f; margin: 6px 0; overflow-wrap: anywhere }
+strong { font-variant-numeric: tabular-nums; color: #123e36 }
+button { width: 100%; min-height: 54px; margin: 18px 0 26px; border-radius: 15px; border: 0; font: inherit; font-weight: 650; color: white; background: #14594e }
+button:active { background: #093b32 }
+button:disabled { background: #697973 }
+section { border-top: 1px solid #e2e7e3; padding-top: 19px }
+h2 { font-size: 17px; margin: 0 0 7px }
+ol { list-style: none; padding: 0; margin: 0 }
+li { font-variant-numeric: tabular-nums; padding: 5px 0; color: #53645f }
+li:first-child { color: #14594e; font-weight: 700 }
+footer { margin-top: 20px; text-align: center }
+footer a { display: inline-block; padding: 10px; color: #14594e; font-weight: 600 }

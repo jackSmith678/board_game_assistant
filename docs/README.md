@@ -2,6 +2,10 @@
 
 文档版 1.1.0，通信协议 v1。项目按 00 至 09 共十个阶段推进。先查 [项目进度](reports/PROGRESS.md)，再阅读当前阶段的任务和验收标准。阶段通过并经负责人确认后，才进入下一阶段。
 
+## 阶段 00 验证入口
+
+[运行原型](../poc/README.md) · [原型技术记录](adr/004-poc.md) · [阶段报告](reports/phase-00/PHASE_REPORT.md) · [填写真机测试结果](reports/phase-00/TEST_REPORT.md)
+
 ## 阅读路径
 
 | 需要解决的问题 | 阅读材料 |
