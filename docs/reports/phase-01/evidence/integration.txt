@@ -1,0 +1,16 @@
+=== android simulator ===
+00:00 +0: loading apps/host_app/integration_test/bundle_test.dart
+Running Gradle task 'assembleDebug'...                             14.0s
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+Installing build/app/outputs/flutter-apk/app-debug.apk...           5.3s
+00:00 +0: boots and checks the embedded player page twice on device
+00:02 +1: (tearDownAll)
+00:03 +1: All tests passed!
+
+=== ios simulator ===
+00:00 +0: loading apps/host_app/integration_test/bundle_test.dart
+Running Xcode build...
+Xcode build done.                                           21.2s
+00:00 +0: boots and checks the embedded player page twice on device
+00:01 +1: (tearDownAll)
+00:02 +1: All tests passed!

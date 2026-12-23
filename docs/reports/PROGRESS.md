@@ -4,8 +4,8 @@
 
 | 阶段 | 状态 | 开始日期 | 完成日期 | 负责人 | 报告与备注 |
 |---|---|---|---|---|---|
-| [00 技术可行性验证](../PHASES/PHASE_00_POC.md) | 待验收 | 2026-12-23 | | | [阶段报告](phase-00/PHASE_REPORT.md) · [真机记录](phase-00/TEST_REPORT.md)，自动化通过，等待双平台真机 |
-| [01 工程骨架与构建流水线](../PHASES/PHASE_01_FOUNDATION.md) | 未开始 | | | | |
+| [00 技术可行性验证](../PHASES/PHASE_00_POC.md) | 已完成 | 2026-12-23 | 2026-12-23 | 项目负责人 | [阶段报告](phase-00/PHASE_REPORT.md) · [真机记录](phase-00/TEST_REPORT.md)，负责人确认 iOS 与 Android 均可连接，分项材料待补 |
+| [01 工程骨架与构建流水线](../PHASES/PHASE_01_FOUNDATION.md) | 待验收 | 2026-12-23 | | | [阶段报告](phase-01/PHASE_REPORT.md) · [测试与证据](phase-01/TEST_REPORT.md)，本地双端构建通过，远端工作流未触发 |
 | [02 局域网服务与房间系统](../PHASES/PHASE_02_ROOM_SYSTEM.md) | 未开始 | | | | |
 | [03 实时通信与断线恢复](../PHASES/PHASE_03_REALTIME.md) | 未开始 | | | | |
 | [04 通用游戏引擎](../PHASES/PHASE_04_GAME_ENGINE.md) | 未开始 | | | | |

@@ -1,0 +1,23 @@
+{
+  "name": "player-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "format": "prettier --check src test scripts index.html vite.config.ts tsconfig.json package.json",
+    "lint": "vue-tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "build": "pnpm lint && vite build && node scripts/offline.mjs"
+  },
+  "dependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "prettier": "3.6.2",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vue-tsc": "^3.2.0"
+  }
+}

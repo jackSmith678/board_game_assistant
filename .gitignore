@@ -1,0 +1,13 @@
+**/.DS_Store
+/.dart_tool/
+**/.dart_tool/
+**/.idea/
+**/*.iml
+**/.flutter-plugins-dependencies
+/apps/player_web/node_modules/
+/apps/player_web/dist/
+/apps/host_app/assets/player_web/
+/apps/host_app/build/
+/packages/*/coverage/
+/apps/host_app/assets/.player-*/
+/tool/__pycache__/

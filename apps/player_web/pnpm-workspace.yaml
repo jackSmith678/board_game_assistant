@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+
+# Native build tools must use the same Node runtime that runs pnpm.
+scriptsPrependNodePath: true

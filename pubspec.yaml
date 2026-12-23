@@ -1,0 +1,18 @@
+name: board_game_assistant
+publish_to: none
+environment:
+  sdk: ^3.13.0
+workspace:
+  - apps/host_app
+  - packages/game_common
+  - packages/game_core
+  - packages/game_models
+  - packages/game_plugins
+  - packages/game_protocol
+dev_dependencies:
+  game_common: ^0.1.0
+  game_protocol: ^0.1.0
+  game_models: ^0.1.0
+  lints: ^6.1.0
+  test: ^1.31.1
+  yaml: ^3.1.3

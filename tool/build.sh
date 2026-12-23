@@ -1,0 +1,38 @@
+#!/bin/sh
+# Run from any directory. No global packages or platform settings are modified.
+set -eu
+cd "$(dirname "$0")/.."
+target=${1:-check}
+case "$target" in
+  prepare|check|android|ios|all) ;;
+  *) echo "Usage: $0 [prepare|check|android|ios|all]" >&2; exit 2 ;;
+esac
+
+(
+  cd apps/player_web
+  pnpm install --frozen-lockfile
+  if [ "$target" != prepare ]; then
+    pnpm format
+    pnpm test
+  fi
+  # Typecheck, build, inspect every emitted asset, then replace the Flutter copy.
+  pnpm build
+)
+(cd apps/host_app && flutter pub get --enforce-lockfile)
+if [ "$target" = prepare ]; then exit 0; fi
+
+dart format --output=none --set-exit-if-changed test packages \
+  apps/host_app/lib apps/host_app/test apps/host_app/integration_test
+flutter analyze --no-pub
+dart test --reporter expanded
+python3 -B -m unittest discover -s tool -p 'test_*.py'
+(cd apps/host_app && flutter test --no-pub --reporter expanded)
+
+if [ "$target" = android ] || [ "$target" = all ]; then
+  (cd apps/host_app && flutter build apk --release --dart-define=APP_ENV=production)
+  python3 tool/verify_bundle.py apps/host_app/build/app/outputs/flutter-apk/app-release.apk
+fi
+if [ "$target" = ios ] || [ "$target" = all ]; then
+  (cd apps/host_app && flutter build ios --release --no-codesign --dart-define=APP_ENV=production)
+  python3 tool/verify_bundle.py apps/host_app/build/ios/iphoneos/Runner.app
+fi

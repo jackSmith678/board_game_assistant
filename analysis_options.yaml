@@ -1,0 +1,9 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - poc/**
+    - apps/player_web/**
+    - apps/host_app/build/**
+    - apps/host_app/android/**
+    - apps/host_app/ios/**

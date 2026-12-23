@@ -1,0 +1,16 @@
+remote-test.log
+Error: External resource or URL literal in index-Dhx2MvBe.css
+
+outside.log
+[player-boundary] Module outside player_web: apps/host_app/testDependency.js
+
+SHA-256 (working tree and clean-source dist + both lock files verified identical)
+7766e56cc8329d937a0555f6c4dc1fd49ed8784cfde57213f53edf609208c263  apps/player_web/dist/dice-BYt4tJEd.svg
+d97d5f2b73a02100d768ab9523dbee7404a0e063beda1b4770a2b8fd932c3e4b  apps/player_web/dist/index-C4tjx8Ft.css
+8fd49b7619a98668f21fc3fe4733a0be888a2ef342b45103861929ca631c07b9  apps/player_web/dist/index-Ccsbw1si.js
+83d8c5f9f0821efcfe5f419500f7bae8806bb0319afbc2473f77990d4dea9d55  apps/player_web/dist/index.html
+30a1b880e5f11a1f981b9cbde357d979334e0e055995286cac6d7214a3e43440  pubspec.lock
+9f4db6c0ff5e1262871aba898b72ed576e536479ebf5dd383d768e3e09d2f093  apps/player_web/pnpm-lock.yaml
+
+Local Android test package
+d6e2664edd5b34acc92a938321104ed0fe922d0d1a1bd838889edf7defe2fd23  apps/host_app/build/app/outputs/flutter-apk/app-release.apk
