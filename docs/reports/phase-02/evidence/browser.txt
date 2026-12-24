@@ -1,0 +1,16 @@
+Decoded QR matches displayed HTTP address, port and join fragment. No extra parameters.
+Desktop Chrome 158.0.8127.108 loopback to emulator release APK
+Expired session rejected by /api/reconnect (expected HTTP 401), fresh invitation accepted
+A joined via fragment with expired tab session, URL cleaned
+B joined manually, room number rejected, both see 3 seats
+A and B ready, cancel visible to B, 350 and 390 px no overflow
+Tapped 锁定房间
+B reloaded in locked room and kept seat and ready state
+Tapped 解锁房间
+Tapped 移除
+Tapped 确认移除
+A kicked, storage cleared, B sees vacancy
+Tapped 关闭房间
+Tapped 确认关闭
+B received close and cleared session
+No external requests or unexpected browser errors

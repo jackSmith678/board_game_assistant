@@ -1,6 +1,6 @@
 # HTTP 接口 v1
 
-与网页同源，尽量与 WebSocket 共用端口。凭证规则见 [安全边界](SECURITY.md)，错误和上限见 [协议总则](NETWORK_PROTOCOL.md)。路由和字段属于 [ADR 002](adr/002-protocol.md) 提案。
+与网页同源，尽量与 WebSocket 共用端口。凭证规则见 [安全边界](SECURITY.md)，错误和上限见 [协议总则](NETWORK_PROTOCOL.md)。路由和字段属于 [ADR 002](adr/002-protocol.md) 批准的契约。
 
 ## 请求与响应
 

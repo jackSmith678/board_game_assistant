@@ -6,21 +6,26 @@ body {
   background: #f7f6ef;
   color: #123f38;
   font:
-    16px/1.65 system-ui,
+    16px/1.55 system-ui,
     sans-serif;
 }
 main {
   margin: auto;
   max-width: 520px;
-  padding: max(24px, env(safe-area-inset-top)) 22px 36px;
+  padding: max(22px, env(safe-area-inset-top)) 20px 46px;
 }
-header {
+header,
+.row,
+li {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+header {
   font-size: 24px;
   font-weight: 800;
   letter-spacing: 2px;
+  margin-bottom: 24px;
 }
 header span {
   margin-left: auto;
@@ -30,79 +35,153 @@ header span {
   font-size: 14px;
   letter-spacing: 1px;
 }
-section {
-  border-radius: 28px;
-  color: #fffdf3;
-  margin: 28px 0 18px;
-  padding: 32px 26px;
-  background: #124d42;
+.hero,
+.panel {
+  border-radius: 24px;
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.hero {
+  background: radial-gradient(circle at 95% -30%, #24695b 27%, transparent 27.5%), #124d42;
+  color: white;
+}
+.hero small {
+  color: #ffdf91;
+  font-size: 15px;
+  font-weight: 600;
 }
 h1 {
   font-size: clamp(24px, 7vw, 32px);
-  line-height: 1.35;
-  margin: 26px 0 10px;
+  line-height: 1.3;
+  margin: 16px 0 8px;
 }
-p {
-  margin: 0;
+.hero p {
   color: #d3ebe3;
+  margin: 0;
 }
-.dice {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 144px;
-  background: radial-gradient(#ffffff26 1.3px, transparent 1.3px) center/16px 16px;
+.panel {
+  background: white;
 }
-i {
-  width: 74px;
-  height: 74px;
-  display: grid;
-  place-items: center;
-  transform: rotate(-15deg) translateY(-6px);
-  background: #ffdf91;
-  border-radius: 18px;
-  box-shadow: 0 6px #dba84a;
+.row {
+  justify-content: space-between;
 }
-i:before {
-  content: '';
-  border-radius: 50%;
-  width: 12px;
-  height: 12px;
-  background: #11453d;
-  box-shadow:
-    -18px -18px #11453d,
-    18px 18px #11453d;
+h2 {
+  font-size: 18px;
+  margin: 0;
 }
-i + i {
-  margin-left: 2px;
-  transform: rotate(14deg) translateY(9px);
-  background: #f9f8ed;
-  box-shadow: 0 6px #bcd9cb;
+input,
+button {
+  display: block;
+  width: 100%;
+  font: inherit;
+  border-radius: 14px;
+  border: 0;
+  min-height: 50px;
 }
-i + i:before {
-  box-shadow:
-    -18px -18px #11453d,
-    18px 18px #11453d,
-    -18px 18px #11453d,
-    18px -18px #11453d;
-}
-details {
-  border: 1px solid #cedbd2;
-  border-radius: 18px;
-  background: #fffefa;
-}
-summary {
-  padding: 18px 20px;
-  font-weight: 650;
+button {
   cursor: pointer;
+  font-weight: 650;
+  padding: 10px;
+  color: white;
+  background: #124d42;
+  border-radius: 26px;
 }
-details p {
-  color: #44685f;
-  padding: 0 20px 20px;
+button:disabled {
+  cursor: default;
+  background: #dce5df;
+  color: #48695e;
 }
-footer {
-  text-align: center;
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #d79523;
+  outline-offset: 2px;
+}
+.plain {
+  background: transparent;
+  color: #42665b;
+  margin-top: 6px;
+}
+.danger {
+  background: #9b3629;
+}
+label,
+legend {
+  font-weight: 650;
+}
+input {
+  background: #f6f8f4;
+  border: 1px solid #bed2c9;
+  margin: 10px 0 22px;
+  padding: 10px 14px;
+  color: #123f38;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 24px;
+  min-inline-size: 0;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.choices button {
+  background: #f7f6ef;
+  border-radius: 16px;
+  padding: 0;
+  font-size: 23px;
+}
+.choices button[aria-pressed='true'] {
+  background: #ffedc4;
+  box-shadow: inset 0 0 0 2px #124d42;
+}
+@media (max-width: 395px) {
+  .choices {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.hint {
   font-size: 14px;
-  color: #50736b;
-  padding-top: 32px;
+  color: #506d63;
+  text-align: center;
+  padding: 4px 5px;
+}
+.notice {
+  padding: 14px 18px;
+  border-radius: 16px;
+  margin-bottom: 16px;
+  background: #ffebbf;
+  color: #664615;
+}
+ul {
+  padding: 0;
+  margin: 10px 0 0;
+}
+li {
+  padding: 14px 0;
+  border-top: 1px solid #ebeee8;
+  color: #5d726a;
+  font-size: 14px;
+}
+.avatar {
+  font-size: 23px;
+}
+.name {
+  font-size: 16px;
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: #143c35;
+}
+.name small {
+  color: #296555;
+  background: #eef5ee;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.ready {
+  color: #116348;
+  font-weight: bold;
 }

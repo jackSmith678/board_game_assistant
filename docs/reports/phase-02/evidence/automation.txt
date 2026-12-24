@@ -1,0 +1,47 @@
+2026-12-23 | main cb2b976 + phase-02 workspace | 0.2.0+2 | protocol v1
+Local verification excerpts. Device identifiers and workspace paths omitted.
+
+$ ./tool/build.sh all
+All matched files use Prettier code style!
+✔ pasted code or same-origin invitation only, never a room number (0.397291ms)
+✔ reject stale, wrong-room and wrong-protocol snapshots (0.072083ms)
+✔ tab storage ignores malformed sessions and does not store invite keys (0.343792ms)
+ℹ pass 19
+ℹ fail 0
+ℹ skipped 0
+Formatted 25 files (0 changed) in 0.04 seconds.
+No issues found! (ran in 2.3s)
+00:00 +4: All tests passed!
+Ran 2 tests in 0.003s
+OK
+00:00 +24: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (50.6MB)
+app-release.apk: 4 embedded files match dist byte for byte
+Warning: Building for device with codesigning disabled. You will have to manually codesign before deploying to device.
+✓ Built build/ios/iphoneos/Runner.app (16.6MB)
+Runner.app: 4 embedded files match dist byte for byte
+exit 0
+
+$ flutter test --no-pub integration_test/room_test.dart -d <android-sim> -r expanded
+00:00 +0: host creates, locks, changes mode, closes and reopens a fresh lobby
+00:11 +1: (tearDownAll)
+00:12 +1: All tests passed!
+exit 0
+
+$ flutter test --no-pub integration_test/bundle_test.dart -d <android-sim> -r expanded
+00:00 +0: boots and checks the embedded player page twice on device
+00:02 +1: (tearDownAll)
+00:03 +1: All tests passed!
+exit 0
+
+$ flutter test --no-pub integration_test/room_test.dart -d <ios-sim> -r expanded
+00:00 +0: host creates, locks, changes mode, closes and reopens a fresh lobby
+00:07 +1: (tearDownAll)
+00:07 +1: All tests passed!
+exit 0
+
+$ flutter test --no-pub integration_test/bundle_test.dart -d <ios-sim> -r expanded
+00:00 +0: boots and checks the embedded player page twice on device
+00:01 +1: (tearDownAll)
+00:01 +1: All tests passed!
+exit 0

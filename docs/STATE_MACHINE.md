@@ -1,6 +1,6 @@
 # 房间与会话状态机
 
-产品边界见 [项目规范](PROJECT_SPEC.md)。大厅切换与手动加入按 [ADR 001](adr/001-room-entry.md) 评审，会话与版本按 [ADR 002](adr/002-protocol.md) 评审。
+产品边界见 [项目规范](PROJECT_SPEC.md)。大厅切换与手动加入按 [ADR 001](adr/001-room-entry.md) 执行，会话与版本按 [ADR 002](adr/002-protocol.md) 执行。
 
 ## 房间转换
 

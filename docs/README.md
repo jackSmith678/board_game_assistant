@@ -4,7 +4,9 @@
 
 ## 当前阶段与历史验证
 
-阶段 01 的 [构建与运行](../README.md) · [工程决策与依赖](adr/005-foundation.md) · [阶段报告](reports/phase-01/PHASE_REPORT.md) · [测试证据](reports/phase-01/TEST_REPORT.md)
+阶段 02 等待真机验收。[构建与运行](../README.md) · [房间设计与依赖](adr/006-lobby.md) · [阶段报告](reports/phase-02/PHASE_REPORT.md) · [测试与验收清单](reports/phase-02/TEST_REPORT.md)
+
+阶段 01 已由负责人确认验证通过。[工程决策与依赖](adr/005-foundation.md) · [阶段报告](reports/phase-01/PHASE_REPORT.md) · [测试证据](reports/phase-01/TEST_REPORT.md)
 
 阶段 00 已由负责人确认双平台连接通过。以下入口用于复测原型。
 

@@ -6,6 +6,12 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于检查局域网，让同一 Wi-Fi 或热点的朋友扫码进入你的房间并同步准备状态。</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_boardgame._tcp</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>同桌</string>
 	<key>CFBundleExecutable</key>

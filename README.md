@@ -2,9 +2,9 @@
 
 房主用 Android 或 iPhone 提供页面和游戏服务，玩家用浏览器加入。运行时无需互联网、账号或额外安装玩家应用。
 
-**当前为阶段 01，工程骨架待验收。** [正式应用](apps/host_app/) 已能从安装包读取 Vue 玩家页面并重复自检。尚未开放房间、扫码或游戏。要复测局域网连接，请打开独立的 [阶段 00 联机原型](poc/README.md)。两款应用可并存。
+**阶段 02 已开放局域网等待大厅，待真机验收。** 房主请运行 [apps/host_app](apps/host_app/)。玩家用手机浏览器访问房主提供的页面，无需运行 [apps/player_web](apps/player_web/)。[poc](poc/README.md) 仅保留阶段 00 的原型。当前版本可准备、取消、锁房、移除和关闭房间，尚未开放游戏。
 
-[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [阶段报告](docs/reports/phase-01/PHASE_REPORT.md) · [测试与截图](docs/reports/phase-01/TEST_REPORT.md)
+[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [阶段报告](docs/reports/phase-02/PHASE_REPORT.md) · [真机验收清单](docs/reports/phase-02/TEST_REPORT.md)
 
 ## 快速运行
 
@@ -19,9 +19,17 @@ flutter devices
 flutter run --dart-define=APP_ENV=development
 ```
 
-多台设备可用 `-d 设备ID` 指定目标。启动“同桌”后，首页应显示“玩家页面已就绪”。关闭无线网络和移动数据，再点“检查玩家页面”，应仍可读取本地文件。这个检查通过应用内部的 shelf 处理器完成，不启动网络监听。
+多台设备可用 `-d 设备ID` 指定目标。启动“同桌”后，首页应显示“玩家页面已就绪”。“检查玩家页面”可以离线检查内置文件。点击“创建房间”后才会打开局域网服务。
 
-单独查看玩家页面时，完成准备后在仓库根目录运行以下命令，打开 [本机预览](http://127.0.0.1:4173/)。按 Ctrl+C 停止。此预览只提供静态文件。
+### 两位玩家加入
+
+1. 让房主和两位玩家连上同一个可互访的可信 Wi-Fi 或个人热点。房主保持在前台，iPhone 可先点“检查本地网络权限”，允许本地网络访问。
+2. 房主选择“参与游戏”并设置至少 3 席，或选择“仅主持”并设置至少 2 席。点“创建房间”。如有多个地址，请选择与玩家处于同一网络的地址。
+3. 玩家 A 扫码，用系统浏览器打开。玩家 B 在浏览器中输入二维码下方的完整地址，含 `http://` 和实际端口，再填入区分大小写的加入凭证。也可粘贴同一地址的完整邀请链接。6 位房间号仅供核对。
+4. 两人分别选头像、输入不同昵称并加入。确认席位后，尝试准备和取消准备。房主切换身份会重置全员准备状态。锁房限制新加入，已入座玩家在原标签页刷新可尝试恢复。
+5. 房主关闭房间后，在线玩家收到提示，原链接和会话失效。重新建房需使用新邀请。测试时请遮挡二维码和凭证，HTTP 与 WebSocket 流量没有加密。
+
+仅调试静态页面时，在仓库根目录运行以下命令，打开 [本机预览](http://127.0.0.1:4173/)。预览不提供房间接口。按 Ctrl+C 停止。
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/player_web/dist
@@ -41,7 +49,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/player_web/dist
 
 Android 测试包使用调试密钥，不能作为商店发布包。iPhone 真机需先执行 `prepare`，用 Xcode 打开 `apps/host_app/ios/Runner.xcworkspace`，选 Runner 应用目标，在 Signing & Capabilities 选择自己的 Team。若应用标识冲突，改为自己的唯一标识。连接并信任设备后，在 `apps/host_app` 执行 `flutter run --release -d 设备ID`。不要提交个人签名配置。
 
-以下命令用于单独复测。最后一条在指定设备安装集成测试应用，体验普通应用时重新运行 `flutter run`。
+以下命令用于单独复测。最后两条在指定设备安装集成测试应用，体验普通应用时重新运行 `flutter run`。
 
 ```sh
 ./tool/build.sh prepare
@@ -53,6 +61,7 @@ python3 -B -m unittest discover -s tool -p 'test_*.py'
 (cd apps/host_app && flutter test --no-pub)
 cd apps/host_app
 flutter test --no-pub integration_test/bundle_test.dart -d 设备ID
+flutter test --no-pub integration_test/room_test.dart -d 设备ID
 ```
 
 [GitHub Actions](.github/workflows/foundation.yml) 在 push、拉取请求及手动触发时运行 Android 与 iOS 两个任务。Android 先验证未准备网页时直接构建的调试包，随后两端共用本地脚本，并检查两个锁文件未发生漂移。工作流不上传安装包或签名凭据。
@@ -61,21 +70,23 @@ flutter test --no-pub integration_test/bundle_test.dart -d 设备ID
 
 | 位置 | 用途 |
 |---|---|
-| [apps/host_app](apps/host_app/) | Flutter 房主首页与内置资源处理器 |
+| [apps/host_app](apps/host_app/) | Flutter 房主控制台、房间协调器、内置网页、HTTP 和 WebSocket 服务 |
 | [apps/player_web](apps/player_web/) | Vue 3、TypeScript、Vite 玩家页面。构建拒绝引用工程外的业务代码 |
-| [packages](packages/) | Dart 工作区。`game_common` 管理环境、错误与日志，`game_protocol` 声明协议版本，`game_models` 保存共享类型。`game_core` 与 `game_plugins` 预留引擎和注册表入口 |
+| [packages](packages/) | Dart 工作区。`game_common` 管理环境、错误与日志，`game_protocol` 声明协议版本与错误码，`game_models` 保存共享类型。`game_core` 与 `game_plugins` 预留引擎和注册表入口 |
 | [test](test/) · [tool](tool/) | 版本、模块边界、流水线与安装包核对 |
 | [poc](poc/) | 保留已验证的联机原型，单独维护依赖和安装标识 |
 
 - Dart 包、文件和目录使用 `snake_case`，类型使用 `UpperCamelCase`，成员和 JSON 字段使用 `lowerCamelCase`。Vue 组件文件用 `PascalCase.vue`。
 - Flutter 的 `version` 为 `主.次.修订+构建号`，Web 的 `version` 与前三段同步。整数 `protocolVersion` 独立维护。`APP_ENV` 可取 `development` 或 `production`，默认后者。环境只影响诊断输出。
 - 内部异常使用 `AppFailure` 和 `FailureCode`。仅允许通过 `AppLogger` 写入预定义的 `AppEvent`，不输出原始异常、地址、令牌和玩家数据。正式网络错误码见 [协议](docs/NETWORK_PROTOCOL.md)。
-- 依赖与许可证见 [ADR 005](docs/adr/005-foundation.md)。工作区使用根 `pubspec.lock` 和 `apps/player_web/pnpm-lock.yaml`。Web 产物与 Flutter 资源副本不入库。
+- 依赖与许可证见 [工程骨架](docs/adr/005-foundation.md) 和 [房间系统](docs/adr/006-lobby.md)。工作区使用根 `pubspec.lock` 和 `apps/player_web/pnpm-lock.yaml`。Web 产物与 Flutter 资源副本不入库。
 
 ## 常见故障
 
 | 现象 | 处理 |
 |---|---|
+| 建房后手机打不开网页 | 保持房主应用在前台，检查 iOS 本地网络权限、访客隔离、VPN 和浏览器是否使用 HTTP。点“刷新地址”，按屏幕显示的 IP 和端口重试。本机健康检查只能说明服务正在运行 |
+| 玩家显示连接中断 | 确认网络和地址未变，在原标签页点“恢复原席位”。服务端检测到断线后保留席位 120 秒。关房、移除、超时后要重新加入 |
 | 显示“无法读取玩家页面”、`AppFailure(invalidBundle)` 或网页仍是旧版 | 停止当前运行，在仓库根目录执行 `./tool/build.sh prepare`，然后进入 `apps/host_app` 执行 `flutter run` 重新安装。旧包缺少的文件无法通过重试或热重载补齐 |
 | IDE 或 Xcode 提示找不到 pnpm | 在可使用 Node.js 和 pnpm 的终端运行 `./tool/build.sh prepare`，再回到 IDE 重新构建 |
 | 扫描报外部地址、缺失文件或不支持的文件 | 检查报错的产物，改为打包的本地资源。新增格式同时更新扫描和服务白名单并补测试 |

@@ -74,7 +74,7 @@ final class AssetWebHost {
     );
   }
 
-  /// Exercise the same handler as the future HTTP mount, without a listener.
+  /// Exercise the same handler as the lobby server, without opening a port.
   Future<int> check() async {
     final uri = Uri.parse('http://localhost/');
     final html = await handle(Request('GET', uri)).readAsString();
