@@ -45,20 +45,3 @@ kotlin {
 flutter {
     source = "../.."
 }
-
-// A clean checkout has no generated Web assets. Prepare them before Flutter
-// snapshots the asset directory, including builds launched directly by an IDE.
-val preparePlayerWeb = tasks.register<Exec>("preparePlayerWeb") {
-    val entry = project.file("../../assets/player_web/index.html")
-    onlyIf { !entry.isFile || entry.length() == 0L }
-    workingDir(project.file("../../../player_web"))
-    if (System.getProperty("os.name").startsWith("Windows")) {
-        commandLine("cmd", "/c", "pnpm", "run", "build:host")
-    } else {
-        commandLine("pnpm", "run", "build:host")
-    }
-}
-
-tasks.matching { it.name.startsWith("compileFlutterBuild") }.configureEach {
-    dependsOn(preparePlayerWeb)
-}

@@ -8,6 +8,12 @@ case "$target" in
   *) echo "Usage: $0 [prepare|check|android|ios|all]" >&2; exit 2 ;;
 esac
 
+if ! command -v node >/dev/null 2>&1 || ! command -v pnpm >/dev/null 2>&1; then
+  echo "Rebuilding the player page requires Node.js 24 and pnpm 11.25.0." >&2
+  echo "To run the bundled app directly, use: cd apps/host_app && flutter run" >&2
+  exit 1
+fi
+
 (
   cd apps/player_web
   pnpm install --frozen-lockfile

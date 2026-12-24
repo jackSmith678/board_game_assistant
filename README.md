@@ -8,13 +8,13 @@
 
 ## 快速运行
 
-本机通过的环境为 macOS 27.0.1 arm64、Flutter 3.47.7（Dart 3.13.5）、Node.js 24.22.3、pnpm 11.25.0、Python 3.9.6、JDK 17、Android SDK 36、Xcode 27.1。构建脚本使用 POSIX shell。安装依赖时需要联网或完整本地缓存。先运行 `flutter doctor -v` 检查目标平台。
+**拉取代码后直接运行 [apps/host_app](apps/host_app/)。** 仓库已包含通过离线校验的[玩家页面](apps/host_app/assets/player_web/)。在 Android Studio、VS Code 或终端运行 Flutter 都无需安装 Node.js 或 pnpm。
 
-推荐在仓库根目录执行以下命令。`prepare` 会先校验并复制玩家页面。在全新检出中直接运行 Flutter 时，Android 和 iOS 构建也会在缺少 `index.html` 时调用 pnpm 自动准备页面。该步骤需要构建环境能找到 Node.js 和 pnpm。修改 Web 后请再次执行 `prepare` 并完整重建应用。
+本机验证环境为 Flutter 3.47.7（Dart 3.13.5）、JDK 17、Android SDK 36，iOS 使用 macOS 27.0.1 arm64 和 Xcode 27.1。安装依赖时需要联网或完整本地缓存。先用 `flutter doctor -v` 检查目标平台，再从仓库根目录执行以下命令。
 
 ```sh
-./tool/build.sh prepare
 cd apps/host_app
+flutter pub get
 flutter devices
 flutter run --dart-define=APP_ENV=development
 ```
@@ -33,12 +33,14 @@ flutter run --dart-define=APP_ENV=development
 仅调试静态页面时，在仓库根目录运行以下命令，打开 [本机预览](http://127.0.0.1:4173/)。预览不提供房间接口。按 Ctrl+C 停止。
 
 ```sh
-python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/player_web/dist
+python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/host_app/assets/player_web
 ```
 
 ## 构建与测试
 
-所有命令均在仓库根目录执行。准备、检查与打包入口为 [tool/build.sh](tool/build.sh)。
+修改玩家网页或执行完整构建时，需要 Node.js 24（本机 24.22.3）和 pnpm 11.25.0。下表在仓库根目录使用 POSIX shell 执行，完整检查还使用 Python 3（本机 3.9.6）。
+
+**修改 `apps/player_web` 后**，运行 `./tool/build.sh prepare`。也可以在 `apps/player_web` 运行 `pnpm run build:host` 单独更新页面。停止并重新运行 Flutter，提交网页源码时一并提交 `apps/host_app/assets/player_web/` 的新增、修改和删除。不要手改生成文件。
 
 | 命令 | 结果 |
 |---|---|
@@ -48,7 +50,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/player_web/dist
 | `./tool/build.sh ios` | 在 Mac 完成检查，生成 `apps/host_app/build/ios/iphoneos/Runner.app` 并核对内置资源，未签名 |
 | `./tool/build.sh all` | 在配置了两端工具链的 Mac 上检查一次，依次构建两个平台 |
 
-Android 测试包使用调试密钥，不能作为商店发布包。iPhone 真机需先执行 `prepare`，用 Xcode 打开 `apps/host_app/ios/Runner.xcworkspace`，选 Runner 应用目标，在 Signing & Capabilities 选择自己的 Team。若应用标识冲突，改为自己的唯一标识。连接并信任设备后，在 `apps/host_app` 执行 `flutter run --release -d 设备ID`。不要提交个人签名配置。
+Android 测试包使用调试密钥，不能作为商店发布包。iPhone 真机需先在 `apps/host_app` 执行 `flutter pub get`，用 Xcode 打开 `apps/host_app/ios/Runner.xcworkspace`，选 Runner 应用目标，在 Signing & Capabilities 选择自己的 Team。若应用标识冲突，改为自己的唯一标识。连接并信任设备后，在 `apps/host_app` 执行 `flutter run --release -d 设备ID`。不要提交个人签名配置。
 
 以下命令用于单独复测。最后两条在指定设备安装集成测试应用，体验普通应用时重新运行 `flutter run`。
 
@@ -65,7 +67,7 @@ flutter test --no-pub integration_test/bundle_test.dart -d 设备ID
 flutter test --no-pub integration_test/room_test.dart -d 设备ID
 ```
 
-[GitHub Actions](.github/workflows/foundation.yml) 在 push、拉取请求及手动触发时运行 Android 与 iOS 两个任务。Android 先验证未准备网页时直接构建的调试包，随后两端共用本地脚本，并检查两个锁文件未发生漂移。工作流不上传安装包或签名凭据。
+[GitHub Actions](.github/workflows/foundation.yml) 在 push、拉取请求及手动触发时运行 Android 与 iOS 两个任务。安装 Web 依赖前，两端先检查随仓库分发的页面，Android 还会直接构建调试包。随后从源码重建网页，核对锁文件、仓库中的网页副本和安装包内的资源。工作流不上传安装包或签名凭据。
 
 ## 代码边界与约定
 
@@ -80,7 +82,7 @@ flutter test --no-pub integration_test/room_test.dart -d 设备ID
 - Dart 包、文件和目录使用 `snake_case`，类型使用 `UpperCamelCase`，成员和 JSON 字段使用 `lowerCamelCase`。Vue 组件文件用 `PascalCase.vue`。
 - Flutter 的 `version` 为 `主.次.修订+构建号`，Web 的 `version` 与前三段同步。整数 `protocolVersion` 独立维护。`APP_ENV` 可取 `development` 或 `production`，默认后者。环境只影响诊断输出。
 - 内部异常使用 `AppFailure` 和 `FailureCode`。仅允许通过 `AppLogger` 写入预定义的 `AppEvent`，不输出原始异常、地址、令牌和玩家数据。正式网络错误码见 [协议](docs/NETWORK_PROTOCOL.md)。
-- 依赖与许可证见 [工程骨架](docs/adr/005-foundation.md)、[房间系统](docs/adr/006-lobby.md) 和 [断线恢复](docs/adr/007-realtime.md)。工作区使用根 `pubspec.lock` 和 `apps/player_web/pnpm-lock.yaml`。Web 产物与 Flutter 资源副本不入库。
+- 依赖与许可证见 [工程骨架](docs/adr/005-foundation.md)、[房间系统](docs/adr/006-lobby.md) 和 [断线恢复](docs/adr/007-realtime.md)。工作区使用根 `pubspec.lock` 和 `apps/player_web/pnpm-lock.yaml`。只提交经过校验的 Flutter 网页副本，忽略 `dist` 和 `node_modules`。
 
 ## 常见故障
 
@@ -89,8 +91,8 @@ flutter test --no-pub integration_test/room_test.dart -d 设备ID
 | 建房后手机打不开网页 | 保持房主应用在前台，检查 iOS 本地网络权限、访客隔离、VPN 和浏览器是否使用 HTTP。点“刷新地址”，按屏幕显示的 IP 和端口重试。本机健康检查只能说明服务正在运行 |
 | 加入时提示操作太快 | 手动凭证每来源每分钟允许失败 5 次，全房 30 次。可扫码加入或等到下一窗口再试。房间号无法用于加入 |
 | 玩家显示连接中断 | 保留原标签页，恢复到相同网络，等待自动重连或点“立即重试”。完成首次连接后，房主服务从检测到断线起默认保留席位 2 小时 5 分钟，其中 5 分钟用于解锁和联网。过期后重新扫码或输入凭证 |
-| 显示“无法读取玩家页面”、`AppFailure(invalidBundle)` 或网页仍是旧版 | 停止当前运行，在仓库根目录执行 `./tool/build.sh prepare`，然后进入 `apps/host_app` 执行 `flutter run` 重新安装。旧包缺少的文件无法通过重试或热重载补齐 |
-| IDE 或 Xcode 提示找不到 pnpm | 在可使用 Node.js 和 pnpm 的终端运行 `./tool/build.sh prepare`，再回到 IDE 重新构建 |
+| 显示“无法读取玩家页面”、`AppFailure(invalidBundle)` 或网页仍是旧版 | 确认已拉取完整的 `apps/host_app/assets/player_web/`。在 `apps/host_app` 运行 `flutter test test/asset_web_host_test.dart`，通过后停止应用并执行 `flutter run` 重新安装。若本地改了网页，先重新生成 |
+| `:app:preparePlayerWeb` 启动 `pnpm` 失败 | 旧版工程会在缺少网页时调用 pnpm。更新到包含内置网页的版本，确认打开的是 `apps/host_app`，停止旧构建后重新运行。暂时无法更新时，在有 Node.js 24 和 pnpm 11.25.0 的终端执行 `./tool/build.sh prepare` |
 | 扫描报外部地址、缺失文件或不支持的文件 | 检查报错的产物，改为打包的本地资源。新增格式同时更新扫描和服务白名单并补测试 |
 | Rollup 本地模块加载失败 | 确认 Node 24 与机器架构一致，使用 `pnpm build` 或根脚本。网页脚本使用 pnpm 所在的 Node 运行时 |
 | 锁文件不一致 | 先核对 Flutter 与 pnpm 版本。主动升级时审查依赖、许可和锁文件变更，再从干净源码复测 |

@@ -1,0 +1,5 @@
+# Flutter packages these bytes verbatim. Only the verified copy is tracked.
+apps/host_app/assets/player_web/* -text linguist-generated=true
+# Keep Vite inputs stable on checkouts with autocrlf enabled.
+apps/player_web/index.html text eol=lf
+apps/player_web/src/** text=auto eol=lf
