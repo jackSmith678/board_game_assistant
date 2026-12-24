@@ -1,9 +1,21 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_common/game_common.dart';
 import 'package:host_app/infrastructure/asset_web_host.dart';
 import 'package:shelf/shelf.dart';
+
+class _EmptyPlayerBundle extends CachingAssetBundle {
+  int reads = 0;
+
+  @override
+  Future<ByteData> load(String key) async {
+    expect(key, 'AssetManifest.bin');
+    reads++;
+    return const StandardMessageCodec().encodeMessage(<String, Object?>{})!;
+  }
+}
 
 void main() {
   final files = {
@@ -13,6 +25,22 @@ void main() {
     'dice.svg': utf8.encode('<svg/>'),
   };
   final web = AssetWebHost(files);
+  test('missing entry reports a catchable failure on first load and cached retries', () async {
+    final bundle = _EmptyPlayerBundle();
+    for (var attempt = 0; attempt < 3; attempt++) {
+      await expectLater(
+        AssetWebHost.load(bundle),
+        throwsA(
+          isA<AppFailure>().having(
+            (error) => error.code,
+            'code',
+            FailureCode.invalidBundle,
+          ),
+        ),
+      );
+    }
+    expect(bundle.reads, 1);
+  });
   Response get(
     String path, {
     String accept = 'text/html',

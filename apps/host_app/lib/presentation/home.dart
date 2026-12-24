@@ -21,6 +21,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   bool _busy = false;
+  bool _invalidBundle = false;
   int? _count;
 
   @override
@@ -33,8 +34,11 @@ class _HomeState extends State<Home> {
     if (_busy) return;
     setState(() => _busy = true);
     int? count;
+    var invalidBundle = false;
     try {
       count = await widget.check();
+    } on AppFailure catch (error) {
+      invalidBundle = error.code == FailureCode.invalidBundle;
     } catch (_) {
       // Never expose file paths or raw exception text in the UI or diagnostics.
       count = null;
@@ -45,6 +49,7 @@ class _HomeState extends State<Home> {
     );
     setState(() {
       _busy = false;
+      _invalidBundle = invalidBundle;
       _count = count;
     });
   }
@@ -59,6 +64,8 @@ class _HomeState extends State<Home> {
         : '玩家页面已就绪';
     final detail = _busy
         ? '正在读取本机资源…'
+        : _invalidBundle
+        ? '安装包缺少完整的玩家页面。请重新构建并安装“同桌”。'
         : failed
         ? '请重新检查。如果仍然失败，请安装包含完整网页资源的版本。'
         : '已从本机读取 $_count 个文件，无需访问互联网。';

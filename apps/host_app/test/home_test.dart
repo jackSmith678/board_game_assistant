@@ -4,6 +4,23 @@ import 'package:game_common/game_common.dart';
 import 'package:host_app/main.dart';
 
 void main() {
+  testWidgets('broken bundles explain that a new installation is required', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      HostApp(
+        check: () async => throw const AppFailure(FailureCode.invalidBundle),
+        log: (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('安装包缺少完整的玩家页面'), findsOneWidget);
+    await tester.tap(find.text('重新检查'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('重新构建并安装'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shows failure, retries and reports only typed events', (
     tester,
   ) async {

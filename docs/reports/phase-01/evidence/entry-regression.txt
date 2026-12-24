@@ -1,0 +1,24 @@
+2026-12-23 / 58b8902 + working tree / missing player entry regression
+Before: clean source, flutter build apk --debug
+Error: unable to find directory entry in pubspec.yaml: apps/host_app/assets/player_web/
+        2  01-01-1981 01:01   assets/flutter_assets/AssetManifest.bin
+Before: cached empty manifest unit test
+  AppFailure(invalidBundle)
+After: clean source, flutter run --no-resident
+Offline player assets: dice-BYt4tJEd.svg, index-C4tjx8Ft.css, index-Ccsbw1si.js, index.html
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+debug first content-desc="玩家页面已就绪&#10;已从本机读取 4 个文件，无需访问互联网。"
+debug retry content-desc="玩家页面已就绪&#10;已从本机读取 4 个文件，无需访问互联网。"
+release first content-desc="玩家页面已就绪&#10;已从本机读取 4 个文件，无需访问互联网。"
+release retry content-desc="玩家页面已就绪&#10;已从本机读取 4 个文件，无需访问互联网。"
+After: CI=true ./tool/build.sh all
+ℹ pass 16
+No issues found! (ran in 2.5s)
+00:00 +4: All tests passed!
+Ran 2 tests in 0.003s
+00:00 +8: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (45.1MB)
+app-release.apk: 4 embedded files match dist byte for byte
+✓ Built build/ios/iphoneos/Runner.app (14.7MB)
+Runner.app: 4 embedded files match dist byte for byte
+effaccc42ef07959b4555d2ee72508e683d5858a057eb7050bb48a787ad2ad78  apps/host_app/build/app/outputs/flutter-apk/app-release.apk

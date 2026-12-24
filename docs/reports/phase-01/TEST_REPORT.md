@@ -58,3 +58,17 @@
 | F06 | 无远端运行记录。后续正常推送或拉取请求触发时核对两平台作业 | 待远端核实 | 保留未执行状态 |
 
 本轮不涉及真实玩家身份、令牌、房间或游戏状态。静态扫描和本机浏览器检查无法证明真实手机在复杂网络下的运行情况，相关测试仍按 [验收矩阵](../../TEST_STRATEGY.md) 继续。
+
+## 2026-12-23 补测 · 直接启动缺少玩家页面
+
+基线为 `58b8902` 加本次修复。首轮干净构建使用统一脚本，漏测了未执行准备步骤时从 IDE 或 Flutter 直接启动的路径。
+
+| 场景 | 观察结果 |
+|---|---|
+| 修复前，从干净检出直接构建 Android 调试包 | Flutter 提示目录不存在仍生成 APK。资源清单仅 2 字节，首页显示“无法读取玩家页面”。再次点击触发未捕获的 `AppFailure(invalidBundle)` |
+| 只更新错误处理，刻意保留缺页的调试包 | Android API 37 模拟器显示重新构建并安装的提示，连续重试未出现未捕获异常 |
+| 全新源码直接运行 `flutter run --no-resident` 或 `flutter build apk --debug` | 自动准备页面，调试包中的 4 个文件均与 dist 一致。已将直接调试构建加入 Android CI，远端未运行 |
+| 全新源码执行 `flutter build ios --release --no-codesign` | 生成含 4 个文件的未签名应用，文件比对通过 |
+| `CI=true ./tool/build.sh all` | 本轮 30 项测试通过，静态分析与双端构建通过。Android 调试包与 release 测试包均在关闭 Wi-Fi 和移动数据后冷启动、重复检查成功 |
+
+见 [复测记录](evidence/entry-regression.txt) 和 [离线截图](evidence/android-offline-recheck.png)。本轮使用模拟器，用户原手机上的安装包仍需更新。

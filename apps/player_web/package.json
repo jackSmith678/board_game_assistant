@@ -8,6 +8,7 @@
     "format": "prettier --check src test scripts index.html vite.config.ts tsconfig.json package.json",
     "lint": "vue-tsc --noEmit",
     "test": "node --test test/*.test.mjs",
+    "build:host": "pnpm install --frozen-lockfile && pnpm build",
     "build": "pnpm lint && vite build && node scripts/offline.mjs"
   },
   "dependencies": {

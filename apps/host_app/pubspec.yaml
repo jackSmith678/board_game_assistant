@@ -23,4 +23,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    # A missing directory alone only produces a warning in some Flutter builds.
+    - assets/player_web/index.html
     - assets/player_web/

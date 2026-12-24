@@ -10,7 +10,7 @@
 
 本机通过的环境为 macOS 27.0.1 arm64、Flutter 3.47.7（Dart 3.13.5）、Node.js 24.22.3、pnpm 11.25.0、Python 3.9.6、JDK 17、Android SDK 36、Xcode 27.1。构建脚本使用 POSIX shell。安装依赖时需要联网或完整本地缓存。先运行 `flutter doctor -v` 检查目标平台。
 
-在仓库根目录执行以下命令。`prepare` 会先校验并复制玩家页面，首次运行和每次改动 Web 后都要重新执行。
+推荐在仓库根目录执行以下命令。`prepare` 会先校验并复制玩家页面。在全新检出中直接运行 Flutter 时，Android 和 iOS 构建也会在缺少 `index.html` 时调用 pnpm 自动准备页面。该步骤需要构建环境能找到 Node.js 和 pnpm。修改 Web 后请再次执行 `prepare` 并完整重建应用。
 
 ```sh
 ./tool/build.sh prepare
@@ -55,7 +55,7 @@ cd apps/host_app
 flutter test --no-pub integration_test/bundle_test.dart -d 设备ID
 ```
 
-[GitHub Actions](.github/workflows/foundation.yml) 在 push、拉取请求及手动触发时运行 Android 与 iOS 两个任务。共用本地脚本，并检查两个锁文件未发生漂移。工作流不上传安装包或签名凭据。
+[GitHub Actions](.github/workflows/foundation.yml) 在 push、拉取请求及手动触发时运行 Android 与 iOS 两个任务。Android 先验证未准备网页时直接构建的调试包，随后两端共用本地脚本，并检查两个锁文件未发生漂移。工作流不上传安装包或签名凭据。
 
 ## 代码边界与约定
 
@@ -76,7 +76,8 @@ flutter test --no-pub integration_test/bundle_test.dart -d 设备ID
 
 | 现象 | 处理 |
 |---|---|
-| 缺少 `assets/player_web` 或网页仍是旧版 | 运行 `./tool/build.sh prepare`，完整重建并重启 App。热重载无法更新安装包 |
+| 显示“无法读取玩家页面”、`AppFailure(invalidBundle)` 或网页仍是旧版 | 停止当前运行，在仓库根目录执行 `./tool/build.sh prepare`，然后进入 `apps/host_app` 执行 `flutter run` 重新安装。旧包缺少的文件无法通过重试或热重载补齐 |
+| IDE 或 Xcode 提示找不到 pnpm | 在可使用 Node.js 和 pnpm 的终端运行 `./tool/build.sh prepare`，再回到 IDE 重新构建 |
 | 扫描报外部地址、缺失文件或不支持的文件 | 检查报错的产物，改为打包的本地资源。新增格式同时更新扫描和服务白名单并补测试 |
 | Rollup 本地模块加载失败 | 确认 Node 24 与机器架构一致，使用 `pnpm build` 或根脚本。网页脚本使用 pnpm 所在的 Node 运行时 |
 | 锁文件不一致 | 先核对 Flutter 与 pnpm 版本。主动升级时审查依赖、许可和锁文件变更，再从干净源码复测 |

@@ -33,7 +33,11 @@ final class AssetWebHost {
   final Map<String, List<int>> _files;
 
   static Future<AssetWebHost> load(AssetBundle bundle) async {
-    final manifest = await AssetManifest.loadFromAssetBundle(bundle);
+    // A cached manifest uses SynchronousFuture. Normalize it so a validation
+    // error on retry cannot fire before the caller attaches its error handler.
+    final manifest = await Future<AssetManifest>.value(
+      AssetManifest.loadFromAssetBundle(bundle),
+    );
     final files = <String, List<int>>{};
     for (final key in manifest.listAssets().where(
       (k) => k.startsWith(_prefix),
