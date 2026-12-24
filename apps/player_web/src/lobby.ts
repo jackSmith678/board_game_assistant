@@ -1,4 +1,30 @@
-export type Identity = { roomId: string; playerId: string; roomCode: string; sessionToken: string }
+export type Timing = {
+  handshakeMs: number
+  heartbeatMs: number
+  timeoutMs: number
+  reconnectWindowMs: number
+  retryBaseMs: number
+  retryMaxMs: number
+}
+export function timing(v: Partial<Timing>): Timing | undefined {
+  const { handshakeMs, heartbeatMs, timeoutMs, reconnectWindowMs, retryBaseMs, retryMaxMs } = v
+  const values = { handshakeMs, heartbeatMs, timeoutMs, reconnectWindowMs, retryBaseMs, retryMaxMs }
+  if (
+    !Object.values(values).every(
+      (n) => typeof n === 'number' && Number.isSafeInteger(n) && n > 0 && n <= 2147483647,
+    )
+  )
+    return
+  if (timeoutMs! <= heartbeatMs! || retryBaseMs! > retryMaxMs!) return
+  return values as Timing
+}
+export type Identity = {
+  timing?: Timing
+  roomId: string
+  playerId: string
+  roomCode: string
+  sessionToken: string
+}
 export type Player = {
   playerId: string
   nickname: string
@@ -13,6 +39,11 @@ export type Snapshot = {
   isLocked: boolean
   hostMode: 'player' | 'spectator'
   status: string
+  matchId: string | null
+  phaseId: string | null
+  publicState: unknown
+  privateState: unknown
+  hostViewState: null
 }
 export type Envelope = {
   protocolVersion: number
@@ -20,7 +51,8 @@ export type Envelope = {
   type: string
   roomId: string
   stateVersion: number
-  payload: Snapshot & { errorCode?: string; reason?: string; message?: string; playerId?: string }
+  timestamp: number
+  payload: Record<string, unknown>
 }
 
 export const avatars: Record<string, string> = {
@@ -33,6 +65,7 @@ export const avatars: Record<string, string> = {
 }
 export function invitation(input: string, origin: string): string {
   let key = input.trim()
+  if (/^[0-9]{6}$/.test(key)) return key
   if (key.includes('#')) {
     try {
       const link = new URL(key, origin)
@@ -53,11 +86,17 @@ export function invitation(input: string, origin: string): string {
 }
 export function readSeat(value: string | null): Identity | null {
   try {
-    const { roomId, playerId, sessionToken, roomCode } = JSON.parse(value ?? 'null')
+    const { roomId, playerId, sessionToken, roomCode, timing: stored } = JSON.parse(value ?? 'null')
     if (
       [roomId, playerId, sessionToken, roomCode].every((v) => typeof v === 'string' && v.length > 0)
     ) {
-      return { roomId, playerId, sessionToken, roomCode }
+      return {
+        roomId,
+        playerId,
+        sessionToken,
+        roomCode,
+        ...(stored && timing(stored) ? { timing: timing(stored) } : {}),
+      }
     }
   } catch {
     /* An empty or damaged tab store cannot grant an identity. */

@@ -1,0 +1,24 @@
+{
+  "client": {
+    "session.hello": {"sessionToken":"test-only","lastStateVersion":0},
+    "session.ping": {},
+    "room.sync": {"lastStateVersion":2},
+    "player.ready": {"isReady":true},
+    "game.action": {"matchId":"m","phaseId":"p","actionType":"vote","params":{"targetId":"other"}},
+    "host.command": {"command":"lock","params":{}}
+  },
+  "server": {
+    "session.accepted": {"playerId":"me","handshakeMs":5000,"heartbeatMs":10000,"timeoutMs":30000,"reconnectWindowMs":7500000,"retryBaseMs":1000,"retryMaxMs":8000},
+    "room.snapshot": {"players":[{"playerId":"me","nickname":"A","avatarId":"leaf","connectionStatus":"connected","seatIndex":0,"isReady":false}],"maxPlayers":3,"hostMode":"spectator","status":"waiting","isLocked":false,"matchId":null,"phaseId":null,"publicState":null,"privateState":null,"hostViewState":null},
+    "room.action_result": {"applied":true,"stateVersion":2},
+    "game.action_result": {"applied":true,"stateVersion":2},
+    "game.public_state": {"matchId":"m","phaseId":"p","view":{"round":1}},
+    "game.private_state": {"matchId":"m","phaseId":"p","view":{"choice":1}},
+    "game.host_view_state": {"matchId":"m","phaseId":"p","view":{"host":true}},
+    "session.pong": {"serverTime":100},
+    "session.error": {"errorCode":"INVALID_REQUEST","message":"无效请求"},
+    "session.reconnect_required": {"reason":"HEARTBEAT_TIMEOUT"},
+    "session.ended": {"reason":"SESSION_REPLACED"},
+    "room.closed": {"reason":"ROOM_CLOSED"}
+  }
+}

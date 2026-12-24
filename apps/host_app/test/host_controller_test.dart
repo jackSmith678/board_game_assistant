@@ -27,7 +27,10 @@ void main() {
     expect(c.server!.room.players.length, 1);
     final link = Uri.parse(c.invitation!);
     expect(link.host, ips.first);
-    expect(link.fragment, startsWith('join='));
+    expect(link.fragment, matches(r'^join=[a-zA-Z0-9_-]{22}$'));
+    expect(c.pin, matches(r'^[0-9]{6}$'));
+    expect(c.pin, isNot(c.server!.room.code));
+    c.server!.room.authorizeJoin(c.pin!);
     expect(link.query, isEmpty);
     expect(link.fragment, isNot(contains(c.server!.room.hostPlayerId!)));
     c.select(ips.last);
@@ -41,6 +44,7 @@ void main() {
     expect(Uri.parse(c.invitation!).host, ips.single);
     await c.close();
     expect(events.last, isFalse);
+    expect(c.pin, isNull);
     expect(c.invitation, isNull);
     expect(c.server, isNull);
   });

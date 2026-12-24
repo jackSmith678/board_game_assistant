@@ -6,8 +6,8 @@
 |---|---|---|---|---|---|
 | [00 技术可行性验证](../PHASES/PHASE_00_POC.md) | 已完成 | 2026-12-23 | 2026-12-23 | 项目负责人 | [阶段报告](phase-00/PHASE_REPORT.md) · [真机记录](phase-00/TEST_REPORT.md)，负责人确认 iOS 与 Android 均可连接，分项材料待补 |
 | [01 工程骨架与构建流水线](../PHASES/PHASE_01_FOUNDATION.md) | 已完成 | 2026-12-23 | 2026-12-23 | 项目负责人 | [阶段报告](phase-01/PHASE_REPORT.md) · [测试与证据](phase-01/TEST_REPORT.md)，负责人确认验证通过，远端 CI 仍待触发 |
-| [02 局域网服务与房间系统](../PHASES/PHASE_02_ROOM_SYSTEM.md) | 待验收 | 2026-12-23 | | 项目负责人 | [阶段报告](phase-02/PHASE_REPORT.md) · [测试和真机清单](phase-02/TEST_REPORT.md)，本地验证通过，待两平台真机在无公网环境下验证双玩家入座与通知 |
-| [03 实时通信与断线恢复](../PHASES/PHASE_03_REALTIME.md) | 未开始 | | | | |
+| [02 局域网服务与房间系统](../PHASES/PHASE_02_ROOM_SYSTEM.md) | 待验收 | 2026-12-23 | | 项目负责人 | [阶段报告](phase-02/PHASE_REPORT.md) · [测试和真机清单](phase-02/TEST_REPORT.md)，负责人指示继续阶段 03，尚未提供 M01、M02 真机结果 |
+| [03 实时通信与断线恢复](../PHASES/PHASE_03_REALTIME.md) | 待验收 | 2026-12-23 | | 项目负责人 | [阶段报告](phase-03/PHASE_REPORT.md) · [测试与真机清单](phase-03/TEST_REPORT.md)，0.3.1 支持锁屏或离线 2 小时后恢复，待双端真机确认 |
 | [04 通用游戏引擎](../PHASES/PHASE_04_GAME_ENGINE.md) | 未开始 | | | | |
 | [05 首款正式游戏](../PHASES/PHASE_05_FIRST_GAME.md) | 未开始 | | | | |
 | [06 游戏平台与内容管理](../PHASES/PHASE_06_GAME_PLATFORM.md) | 未开始 | | | | |

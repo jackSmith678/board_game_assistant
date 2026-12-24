@@ -1,0 +1,58 @@
+0.3.1+4 | main e9020d1 + workspace | 2026-12-23
+Clock-controlled tests. No two-hour physical lock-screen run.
+
+$ ./tool/build.sh all
+All matched files use Prettier code style!
+✔ reconnect backoff is bounded by the original recovery window (0.679625ms)
+✔ offline seat survives two full hours before networking returns (0.266416ms)
+✔ a sleeping tab resumes after two hours even without a socket close event (0.177ms)
+✔ hidden retry waits for foreground, and short tab switches keep a healthy socket (0.099083ms)
+ℹ pass 31
+ℹ fail 0
+ℹ skipped 0
+Formatted 26 files (0 changed) in 0.05 seconds.
+No issues found! (ran in 3.0s)
+00:00 +7: All tests passed!
+Ran 2 tests in 0.003s
+OK
+00:02 +31: apps/host_app/test/lobby_server_test.dart: HTTP recovery and WS authentication keep the same seat after two hours offline
+00:02 +32: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (50.6MB)
+app-release.apk: 4 embedded files match dist byte for byte
+Warning: Building for device with codesigning disabled. You will have to manually codesign before deploying to device.
+✓ Built build/ios/iphoneos/Runner.app (16.6MB)
+Runner.app: 4 embedded files match dist byte for byte
+exit 0
+
+$ flutter test --no-pub --concurrency=1 test/lobby_test.dart test/lobby_server_test.dart --reporter expanded
+00:00 +4: apps/host_app/test/lobby_test.dart: only seats with a previous handshake get the long recovery window
+00:00 +5: apps/host_app/test/lobby_test.dart: each disconnect gets a new window, validation alone does not renew it
+00:01 +19: apps/host_app/test/lobby_server_test.dart: HTTP recovery and WS authentication keep the same seat after two hours offline
+00:01 +20: All tests passed!
+exit 0
+
+Android emulator API 37, ADB port forward to host app. Browser and QR checks:
+Decoded QR matches displayed HTTP address and port. Separate 128-bit invitation with no other parameters.
+Desktop Chrome 158.0.8127.108 loopback to emulator release APK
+Expired session rejected by /api/reconnect (expected HTTP 401), fresh invitation accepted
+A joined via fragment with expired tab session, URL cleaned
+Room number rejected (expected HTTP 401)
+B joined manually, room number rejected, both see 3 seats
+A and B ready, cancel visible to B, 350 and 390 px no overflow
+Client clock advanced by 2 hours while offline. Authenticated seat still held; advertised timeout 125 minutes.
+B offline, A sees offline status and changes readiness. Automatic recovery restores same seat and latest snapshot, 3 players
+Tapped 锁定房间
+B reloaded in locked room and kept seat and ready state
+Wire heartbeat ping/pong received on release build
+Player B JavaScript execution suspended by Chrome debugger
+JavaScript paused until host heartbeat timeout, then resumed while locked. Same seat, latest snapshot and readiness restored.
+Same-seat tab takeover: original tab cleared, replacement connected, no duplicate seats
+Tapped 解锁房间
+Tapped 移除
+Tapped 确认移除
+A kicked, storage cleared, B sees vacancy
+Tapped 关闭房间
+Tapped 确认关闭
+B received close and cleared session
+No external requests or unexpected browser errors
+exit 0

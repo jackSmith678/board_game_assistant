@@ -38,13 +38,13 @@ class HostController extends ChangeNotifier {
   bool _disposed = false, _refreshing = false;
   bool busy = false;
   String? problem;
-  String? _key, selected;
+  String? _key, _pin, selected;
   List<String> addresses = const [];
   String? get base => server == null || selected == null
       ? null
       : 'http://$selected:${server!.port}';
   String? get invitation => base == null ? null : '$base/#join=$_key';
-  String? get token => _key;
+  String? get pin => _pin;
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -64,8 +64,14 @@ class HostController extends ChangeNotifier {
       final web = await load();
       if (_disposed) return;
       final key = secureId();
+      final pin = sixDigits();
       next = LobbyServer(
-        RoomCoordinator(mode: mode, capacity: capacity, invitation: key),
+        RoomCoordinator(
+          mode: mode,
+          capacity: capacity,
+          invitation: key,
+          pin: pin,
+        ),
         web,
         onChanged: _notify,
       );
@@ -76,6 +82,7 @@ class HostController extends ChangeNotifier {
       }
       server = next;
       _key = key;
+      _pin = pin;
       addresses = ips;
       selected = ips.first;
       await awake(true);
@@ -87,7 +94,7 @@ class HostController extends ChangeNotifier {
     } catch (error) {
       await next?.stop();
       server = null;
-      _key = null;
+      _key = _pin = null;
       selected = null;
       problem = error is AppFailure
           ? '玩家页面不可用，请重新构建并安装。'
@@ -156,7 +163,7 @@ class HostController extends ChangeNotifier {
     busy = true;
     _monitor?.cancel();
     final old = server!;
-    _key = null;
+    _key = _pin = null;
     selected = null;
     server = null;
     addresses = const [];

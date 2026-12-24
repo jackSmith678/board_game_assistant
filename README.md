@@ -2,9 +2,9 @@
 
 房主用 Android 或 iPhone 提供页面和游戏服务，玩家用浏览器加入。运行时无需互联网、账号或额外安装玩家应用。
 
-**阶段 02 已开放局域网等待大厅，待真机验收。** 房主请运行 [apps/host_app](apps/host_app/)。玩家用手机浏览器访问房主提供的页面，无需运行 [apps/player_web](apps/player_web/)。[poc](poc/README.md) 仅保留阶段 00 的原型。当前版本可准备、取消、锁房、移除和关闭房间，尚未开放游戏。
+**阶段 03 已支持 6 位数字凭证和断线自动恢复，待真机验收。** 房主请运行 [apps/host_app](apps/host_app/)。玩家用手机浏览器访问房主提供的页面，无需运行 [apps/player_web](apps/player_web/)。[poc](poc/README.md) 仅保留阶段 00 的原型。当前版本可准备、取消、锁房、移除和关闭房间，尚未开放游戏。
 
-[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [阶段报告](docs/reports/phase-02/PHASE_REPORT.md) · [真机验收清单](docs/reports/phase-02/TEST_REPORT.md)
+[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [阶段报告](docs/reports/phase-03/PHASE_REPORT.md) · [真机验收清单](docs/reports/phase-03/TEST_REPORT.md)
 
 ## 快速运行
 
@@ -25,9 +25,10 @@ flutter run --dart-define=APP_ENV=development
 
 1. 让房主和两位玩家连上同一个可互访的可信 Wi-Fi 或个人热点。房主保持在前台，iPhone 可先点“检查本地网络权限”，允许本地网络访问。
 2. 房主选择“参与游戏”并设置至少 3 席，或选择“仅主持”并设置至少 2 席。点“创建房间”。如有多个地址，请选择与玩家处于同一网络的地址。
-3. 玩家 A 扫码，用系统浏览器打开。玩家 B 在浏览器中输入二维码下方的完整地址，含 `http://` 和实际端口，再填入区分大小写的加入凭证。也可粘贴同一地址的完整邀请链接。6 位房间号仅供核对。
-4. 两人分别选头像、输入不同昵称并加入。确认席位后，尝试准备和取消准备。房主切换身份会重置全员准备状态。锁房限制新加入，已入座玩家在原标签页刷新可尝试恢复。
-5. 房主关闭房间后，在线玩家收到提示，原链接和会话失效。重新建房需使用新邀请。测试时请遮挡二维码和凭证，HTTP 与 WebSocket 流量没有加密。
+3. 玩家 A 扫码，用系统浏览器打开。玩家 B 在浏览器中输入二维码下方的完整地址，含 `http://` 和实际端口，再输入二维码下方醒目标出的 **6 位数字凭证**，保留开头的 0。也可粘贴本站邀请链接。房间号同为 6 位，仅供核对。
+4. 两人分别选头像、输入不同昵称并加入。确认席位后，尝试准备和取消准备。房主切换身份会重置全员准备状态。锁房限制新加入，已入座玩家即使在锁房后也可以在原标签页恢复。
+5. 玩家 B 关闭 Wi-Fi 和移动数据，玩家 A 修改准备状态。B 锁屏或离线满 2 小时后，连回原网络并打开原标签页，应自动回到原席位并看到最新状态。刷新同一标签页也应保留身份。
+6. 房主关闭房间后，在线玩家收到提示，原链接和会话失效。重新建房需使用新邀请。测试时请遮挡二维码和凭证，HTTP 与 WebSocket 流量没有加密。
 
 仅调试静态页面时，在仓库根目录运行以下命令，打开 [本机预览](http://127.0.0.1:4173/)。预览不提供房间接口。按 Ctrl+C 停止。
 
@@ -79,14 +80,15 @@ flutter test --no-pub integration_test/room_test.dart -d 设备ID
 - Dart 包、文件和目录使用 `snake_case`，类型使用 `UpperCamelCase`，成员和 JSON 字段使用 `lowerCamelCase`。Vue 组件文件用 `PascalCase.vue`。
 - Flutter 的 `version` 为 `主.次.修订+构建号`，Web 的 `version` 与前三段同步。整数 `protocolVersion` 独立维护。`APP_ENV` 可取 `development` 或 `production`，默认后者。环境只影响诊断输出。
 - 内部异常使用 `AppFailure` 和 `FailureCode`。仅允许通过 `AppLogger` 写入预定义的 `AppEvent`，不输出原始异常、地址、令牌和玩家数据。正式网络错误码见 [协议](docs/NETWORK_PROTOCOL.md)。
-- 依赖与许可证见 [工程骨架](docs/adr/005-foundation.md) 和 [房间系统](docs/adr/006-lobby.md)。工作区使用根 `pubspec.lock` 和 `apps/player_web/pnpm-lock.yaml`。Web 产物与 Flutter 资源副本不入库。
+- 依赖与许可证见 [工程骨架](docs/adr/005-foundation.md)、[房间系统](docs/adr/006-lobby.md) 和 [断线恢复](docs/adr/007-realtime.md)。工作区使用根 `pubspec.lock` 和 `apps/player_web/pnpm-lock.yaml`。Web 产物与 Flutter 资源副本不入库。
 
 ## 常见故障
 
 | 现象 | 处理 |
 |---|---|
 | 建房后手机打不开网页 | 保持房主应用在前台，检查 iOS 本地网络权限、访客隔离、VPN 和浏览器是否使用 HTTP。点“刷新地址”，按屏幕显示的 IP 和端口重试。本机健康检查只能说明服务正在运行 |
-| 玩家显示连接中断 | 确认网络和地址未变，在原标签页点“恢复原席位”。服务端检测到断线后保留席位 120 秒。关房、移除、超时后要重新加入 |
+| 加入时提示操作太快 | 手动凭证每来源每分钟允许失败 5 次，全房 30 次。可扫码加入或等到下一窗口再试。房间号无法用于加入 |
+| 玩家显示连接中断 | 保留原标签页，恢复到相同网络，等待自动重连或点“立即重试”。完成首次连接后，房主服务从检测到断线起默认保留席位 2 小时 5 分钟，其中 5 分钟用于解锁和联网。过期后重新扫码或输入凭证 |
 | 显示“无法读取玩家页面”、`AppFailure(invalidBundle)` 或网页仍是旧版 | 停止当前运行，在仓库根目录执行 `./tool/build.sh prepare`，然后进入 `apps/host_app` 执行 `flutter run` 重新安装。旧包缺少的文件无法通过重试或热重载补齐 |
 | IDE 或 Xcode 提示找不到 pnpm | 在可使用 Node.js 和 pnpm 的终端运行 `./tool/build.sh prepare`，再回到 IDE 重新构建 |
 | 扫描报外部地址、缺失文件或不支持的文件 | 检查报错的产物，改为打包的本地资源。新增格式同时更新扫描和服务白名单并补测试 |

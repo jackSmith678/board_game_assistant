@@ -30,6 +30,13 @@ void main() {
       await press('创建房间');
       await waitFor(find.byType(QrImageView));
       expect(find.textContaining('1 / 6'), findsOneWidget);
+      final pin = tester
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .map((text) => text.data)
+          .whereType<String>()
+          .singleWhere((text) => RegExp(r'^[0-9]{6}$').hasMatch(text));
+      expect(find.textContaining('房间  $pin'), findsNothing);
+      expect(find.textContaining('6 位加入凭证'), findsOneWidget);
       await press('锁定房间');
       expect(find.text('解锁房间'), findsOneWidget);
       await press('准备');

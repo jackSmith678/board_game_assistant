@@ -2,6 +2,8 @@
 
 2026-12-23 记录阶段 02 的实现。产品决策见已批准的 [ADR 001](001-room-entry.md) 与 [ADR 002](002-protocol.md)。协议沿用 v1，构建沿用 [ADR 005](005-foundation.md)。
 
+阶段 03 的手动凭证、恢复策略与有效参数见 [ADR 007](007-realtime.md)。以下保留阶段 02 的实现记录。
+
 ## 服务和状态的生命周期
 
 - [房主控制器](../../apps/host_app/lib/application/host_controller.dart) 在建房时检查地址与内置资源，成功监听后显示邀请。首选 IPv4 端口 8080，绑定失败只回退一次，由系统分配空闲端口。服务监听所有 IPv4 接口，只接受当前候选地址及回环地址的 Host。浏览器写请求及 WS 升级要求同源 Origin。

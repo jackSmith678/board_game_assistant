@@ -19,6 +19,7 @@ void main() {
       mode: HostMode.spectator,
       capacity: 2,
       invitation: invitation,
+      pin: '000041',
       clock: () => now,
     );
   });
@@ -103,18 +104,52 @@ void main() {
     expect(() => room.session(secret), fails('SESSION_EXPIRED'));
     expect(() => room.ready(a, 'r', true), fails('SESSION_EXPIRED'));
   });
-  test('initially absent and disconnected sessions expire without extending on validation', () {
+  test('only seats with a previous handshake get the long recovery window', () {
     room.open();
-    final first = join('a');
-    final a = room.session(first['sessionToken']);
-    room.connect(a);
-    room.disconnect(a);
-    join('b');
-    now += 119999;
-    room.session(first['sessionToken']);
+    final first = join('a'), absent = join('b');
+    final secret = first['sessionToken'] as String;
+    final session = room.session(secret);
+    room.connect(session);
+    room.ready(session, 'prepare', true);
+    room.lock(true);
+    room.disconnect(session);
+    now += const Duration(minutes: 2).inMilliseconds - 1;
+    room.session(absent['sessionToken']);
     now++;
     room.expire();
-    expect(room.players, isEmpty);
-    expect(() => room.session(first['sessionToken']), fails('SESSION_EXPIRED'));
+    expect(
+      () => room.session(absent['sessionToken']),
+      fails('SESSION_EXPIRED'),
+    );
+    expect(room.players.single.playerId, session.playerId);
+    now += const Duration(minutes: 118).inMilliseconds;
+    room.expire();
+    room.connect(room.session(secret));
+    expect(room.players.single.playerId, session.playerId);
+    expect(room.players.single.isReady, isTrue);
+    expect(room.players.single.connected, isTrue);
+    expect(room.locked, isTrue);
+    now += const Duration(hours: 3).inMilliseconds;
+    room.expire();
+    expect(room.session(secret), same(session));
   });
+  test(
+    'each disconnect gets a new window, validation alone does not renew it',
+    () {
+      room.open();
+      final secret = join('a')['sessionToken'] as String;
+      final session = room.session(secret);
+      room.connect(session);
+      for (var i = 0; i < 2; i++) {
+        room.disconnect(session);
+        now += const Duration(hours: 2, minutes: 5).inMilliseconds - 1;
+        expect(room.session(secret), same(session));
+        if (i == 0) room.connect(session);
+      }
+      now++;
+      expect(() => room.session(secret), fails('SESSION_EXPIRED'));
+      room.expire();
+      expect(room.players, isEmpty);
+    },
+  );
 }

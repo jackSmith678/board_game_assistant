@@ -4,7 +4,9 @@
 
 ## 当前阶段与历史验证
 
-阶段 02 等待真机验收。[构建与运行](../README.md) · [房间设计与依赖](adr/006-lobby.md) · [阶段报告](reports/phase-02/PHASE_REPORT.md) · [测试与验收清单](reports/phase-02/TEST_REPORT.md)
+阶段 03 支持 6 位手动凭证和原席位自动恢复。[构建与运行](../README.md) · [协议与时序设置](adr/007-realtime.md) · [阶段报告](reports/phase-03/PHASE_REPORT.md) · [真机验收](reports/phase-03/TEST_REPORT.md)
+
+阶段 02 保留历史记录，真机结果待补。[房间设计与依赖](adr/006-lobby.md) · [阶段报告](reports/phase-02/PHASE_REPORT.md) · [测试与验收清单](reports/phase-02/TEST_REPORT.md)
 
 阶段 01 已由负责人确认验证通过。[工程决策与依赖](adr/005-foundation.md) · [阶段报告](reports/phase-01/PHASE_REPORT.md) · [测试证据](reports/phase-01/TEST_REPORT.md)
 

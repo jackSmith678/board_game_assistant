@@ -5,7 +5,7 @@
 ## Room
 
 - roomId：随机唯一 ID
-- joinTokenHash：加入令牌摘要，不保存明文
+- joinTokenHash、pinHash：扫码令牌与数字凭证摘要
 - status：creating / waiting / preparing / playing / paused / finished / closed
 - hostMode：player / spectator
 - hostId 为管理身份，仅房主端持有。hostPlayerId 为可空的独立席位标识。
@@ -39,7 +39,7 @@
 ## Session 与凭证
 
 - 内部记录 sessionId、roomId、playerId、sessionTokenHash、activeConnectionId、reconnectExpiresAt、revokedAt 和请求去重结果。
-- 断线时保留座位并设置恢复期限，成功恢复后清除期限。连接替换与断开顺序见 [消息规范](WEBSOCKET_SPEC.md)。
+- 已连接玩家断线后默认保留席位 125 分钟，恢复成功后清除期限。连接替换与断开顺序见 [消息规范](WEBSOCKET_SPEC.md)。
 - 玩家 session token 与 room join token 分离。
 - 管理令牌只留在房主 App，不进入二维码、浏览器公开配置或玩家状态。
 - Token 使用密码学安全随机数。服务端保存摘要，比较使用安全方式。

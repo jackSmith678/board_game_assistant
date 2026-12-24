@@ -26,13 +26,10 @@ final class SocketGateway {
   // A new socket must keep the previous budget until the session expires.
   final _rates = Expando<RateWindow>();
 
-  bool get _full => _clients.length - _bound.length >= 16;
+  bool get _full => _clients.length - _bound.length >= room.config.pendingLimit;
   FutureOr<Response> upgrade(Request request) {
     if (_full || room.status == RoomStatus.closed) return Response(503);
-    return webSocketHandler(
-      (ws, _) => _listen(ws),
-      pingInterval: const Duration(seconds: 10),
-    )(request);
+    return webSocketHandler((ws, _) => _listen(ws))(request);
   }
 
   void _listen(WebSocketChannel socket) {
@@ -42,8 +39,8 @@ final class SocketGateway {
     }
     final peer = _Peer(socket);
     _clients.add(peer);
-    peer.deadline = Timer(const Duration(seconds: 5), () {
-      _error(peer, null, const RoomError('SESSION_EXPIRED'));
+    peer.deadline = Timer(Duration(milliseconds: room.config.handshakeMs), () {
+      _error(peer, null, const RoomError('HANDSHAKE_TIMEOUT'));
     });
     socket.stream.listen(
       (raw) => _message(peer, raw),
@@ -61,20 +58,34 @@ final class SocketGateway {
     int? version,
   }) {
     if (!_clients.contains(peer)) return;
-    final data = {
-      'type': type,
-      'requestId': id,
-      'protocolVersion': protocolVersion,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-      'roomId': room.id,
-      'stateVersion': version ?? room.version,
-      'payload': payload,
-    };
+    final data = serverMessage(
+      type,
+      payload,
+      roomId: room.id,
+      version: version ?? room.version,
+      id: id,
+    );
     try {
-      peer.socket.sink.add(jsonEncode(data));
+      final encoded = jsonEncode(data);
+      if (encoded.length > maxServerBytes ||
+          utf8.encode(encoded).length > maxServerBytes) {
+        _error(peer, id, const RoomError('MESSAGE_TOO_LARGE'));
+        return;
+      }
+      peer.socket.sink.add(encoded);
     } catch (_) {
       scheduleMicrotask(() => _disconnected(peer));
     }
+  }
+
+  void _watch(_Peer peer) {
+    peer.deadline?.cancel();
+    peer.deadline = Timer(Duration(milliseconds: room.config.timeoutMs), () {
+      _emit(peer, 'session.reconnect_required', {
+        'reason': 'HEARTBEAT_TIMEOUT',
+      });
+      unawaited(_finish(peer));
+    });
   }
 
   void _message(_Peer peer, dynamic raw) {
@@ -84,7 +95,7 @@ final class SocketGateway {
       final session = peer.session;
       if (session != null) {
         final rate = _rates[session] ??= RateWindow(
-          10,
+          room.config.messagesPerSecond,
           const Duration(seconds: 1),
         );
         rate.take();
@@ -92,32 +103,23 @@ final class SocketGateway {
       if (raw is! String) throw invalid;
       final data = decodeObject(raw);
       id = requestId(data);
-      checkVersion(data);
-      room.validateRoom(data['roomId']);
-      final payload = data['payload'];
-      if (data['timestamp'] is! int ||
-          payload is! Json ||
-          data['type'] is! String) {
-        throw invalid;
-      }
-      final type = data['type'];
+      final msg = ClientMessage.parse(data);
+      room.validateRoom(msg.roomId);
+      final payload = msg.payload;
+      final type = msg.type;
       if (session == null) {
-        if (type != 'session.hello' ||
-            payload.length != 1 ||
-            payload['sessionToken'] is! String) {
-          throw const RoomError('SESSION_EXPIRED');
-        }
+        if (type != 'session.hello') throw const RoomError('SESSION_EXPIRED');
         final active = room.session(payload['sessionToken']);
         final before = room.version;
         room.connect(active);
         final old = _bound[active.playerId];
-        peer.deadline?.cancel();
+        _watch(peer);
         peer.session = active;
         _bound[active.playerId] = peer;
         if (old != null) _end(old, 'SESSION_REPLACED');
         _emit(peer, 'session.accepted', {
           'playerId': active.playerId,
-          ...sessionTiming,
+          ...room.config.timing,
         }, id: id);
         if (before == room.version) {
           _snapshot(peer);
@@ -128,15 +130,23 @@ final class SocketGateway {
       }
       if (_bound[session.playerId] != peer) return;
       if (type == 'host.command') throw const RoomError('NOT_AUTHORIZED');
-      if (type == 'room.sync' && payload['lastStateVersion'] is int) {
+      if (type == 'session.hello') throw invalid;
+      _watch(peer);
+      if (type == 'session.ping') {
+        _emit(peer, 'session.pong', {
+          'serverTime': DateTime.now().millisecondsSinceEpoch,
+        }, id: id);
+        return;
+      }
+      if (type == 'room.sync') {
         _snapshot(peer);
         return;
       }
-      if (type != 'player.ready' ||
-          payload.length != 1 ||
-          payload['isReady'] is! bool) {
-        throw invalid;
+      // No engine is active in a waiting lobby. Never execute a delayed game action.
+      if (type == 'game.action') {
+        throw const RoomError('STALE_MATCH');
       }
+      if (type != 'player.ready') throw invalid;
       final version = room.ready(session, id, payload['isReady']);
       _emit(
         peer,
@@ -159,6 +169,7 @@ final class SocketGateway {
     _emit(peer, 'session.error', error.payload, id: id);
     if (peer.session == null ||
         error.code == 'MESSAGE_TOO_LARGE' ||
+        error.code == 'UNSUPPORTED_PROTOCOL' ||
         error.code == 'RATE_LIMITED') {
       unawaited(_finish(peer));
     }

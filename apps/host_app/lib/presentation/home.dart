@@ -376,7 +376,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         onPressed: _busy || host.busy ? null : _run,
         child: Text(_count == null ? '重新检查' : '检查玩家页面'),
       ),
-      Text('等待大厅  ·  协议 v${widget.protocol}  ·  本版仅支持入座和准备', style: _caption),
+      Text('等待大厅  ·  协议 v${widget.protocol}  ·  支持断线后自动恢复', style: _caption),
     ];
   }
 
@@ -430,17 +430,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 6),
           const Text(
-            '手动加入时，打开上方地址并输入凭证',
+            '打开上方地址，输入下方 6 位加入凭证',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xffd3ebe3), fontSize: 13),
           ),
           SelectableText(
-            host.token!,
+            host.pin!,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: _gold,
               fontFamily: 'monospace',
-              fontSize: 15,
+              letterSpacing: 4,
+              fontWeight: FontWeight.bold,
+              fontSize: 26,
             ),
           ),
           TextButton.icon(

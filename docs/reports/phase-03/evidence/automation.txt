@@ -1,0 +1,64 @@
+2026-12-23 | main e9020d1 + phase-03 workspace | 0.3.0+3 | protocol v1
+Local verification excerpts. Device identifiers and workspace paths omitted.
+
+$ ./tool/build.sh all
+All matched files use Prettier code style!
+✔ manual six-digit PIN preserves leading zeros, QR requires a same-origin invitation (0.610958ms)
+✔ reject stale, wrong-room and wrong-protocol snapshots (0.081417ms)
+✔ tab storage ignores malformed sessions and does not store invite keys (0.39575ms)
+✔ snapshot gaps request one sync, stale and foreign views never overwrite latest (3.777917ms)
+✔ silent server triggers heartbeat recovery, reconnect receives newest snapshot and ignores old callbacks (1.733291ms)
+✔ reconnect backoff is bounded by the original recovery window (0.6755ms)
+✔ explicit reconnect hint clears pending action and revoked HTTP recovery ends immediately (0.430209ms)
+✔ current private view is transient and cleared by a new snapshot (0.251292ms)
+ℹ pass 28
+ℹ fail 0
+ℹ skipped 0
+Formatted 26 files (0 changed) in 0.05 seconds.
+No issues found! (ran in 3.3s)
+00:00 +7: All tests passed!
+Ran 2 tests in 0.002s
+OK
+00:02 +30: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (50.6MB)
+app-release.apk: 4 embedded files match dist byte for byte
+Warning: Building for device with codesigning disabled. You will have to manually codesign before deploying to device.
+✓ Built build/ios/iphoneos/Runner.app (16.6MB)
+Runner.app: 4 embedded files match dist byte for byte
+exit 0
+
+Initial iOS bundle test: exit 1 (D03-01).
+Expected: exactly one matching candidate
+Actual: _TextWidgetFinder:<Found 0 widgets with text "玩家页面已就绪": []>
+00:01 +0 -1: Some tests failed.
+Await explicit completion of the native asset check before asserting. Retest:
+
+$ flutter test --no-pub integration_test/room_test.dart -d <android-sim> -r expanded
+00:00 +0: host creates, locks, changes mode, closes and reopens a fresh lobby
+00:10 +1: (tearDownAll)
+00:11 +1: All tests passed!
+exit 0
+
+$ flutter test --no-pub integration_test/bundle_test.dart -d <android-sim> -r expanded
+00:00 +0: boots and checks the embedded player page twice on device
+00:01 +1: (tearDownAll)
+00:02 +1: All tests passed!
+exit 0
+
+$ flutter test --no-pub integration_test/room_test.dart -d <ios-sim> -r expanded
+00:00 +0: host creates, locks, changes mode, closes and reopens a fresh lobby
+00:07 +1: (tearDownAll)
+00:07 +1: All tests passed!
+exit 0
+
+$ flutter test --no-pub integration_test/bundle_test.dart -d <ios-sim> -r expanded
+00:00 +0: boots and checks the embedded player page twice on device
+00:01 +1: (tearDownAll)
+00:01 +1: All tests passed!
+exit 0
+
+$ flutter test --no-pub integration_test/bundle_test.dart -d <ios-repeat-sim> -r expanded
+00:00 +0: boots and checks the embedded player page twice on device
+00:01 +1: (tearDownAll)
+00:01 +1: All tests passed!
+exit 0

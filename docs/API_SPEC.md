@@ -10,25 +10,29 @@ POST 要求 `Content-Type: application/json`，请求体均含字符串 requestI
 |---|---|---|
 | GET / | 无 | 本地 HTML，页面资源均由应用提供 |
 | GET /api/health | 无 | status、protocolVersion |
-| GET /api/room | 加入令牌或有效会话 | roomId、roomCode、status、gameId、playerCount、maxPlayers、isLocked |
-| POST /api/join | 加入令牌，roomId、nickname、avatarId | roomId、playerId、sessionToken、stateVersion |
+| GET /api/room | 加入凭证或有效会话 | roomId、roomCode、status、gameId、playerCount、maxPlayers、isLocked |
+| POST /api/join | 加入凭证，roomId、nickname、avatarId | roomId、playerId、sessionToken、stateVersion |
 | POST /api/reconnect | 玩家会话，roomId、lastStateVersion | roomId、playerId、stateVersion，复用当前凭证 |
 | POST /api/leave | 玩家会话，roomId | left 为 true，立即撤销会话 |
-| GET /api/config | 玩家会话 | protocolVersion、assetVersion、heartbeatMs、timeoutMs、reconnectWindowMs |
+| GET /api/config | 玩家会话 | protocolVersion、assetVersion、会话时序参数 |
 | GET /ws | 来源和容量检查 | 101 升级后须先完成 session.hello |
 
 成功 JSON 包含 requestId 和 data。失败包含 requestId、errorCode、message，不附堆栈。GET 无关联 ID 时返回 null。HTML、静态资源和升级响应不使用 JSON 包装。
 
+加入凭证可以是扫码链接中的随机令牌或 6 位数字字符串。保留前导零，校验失败计入 [数字凭证限制](adr/007-realtime.md)。两者都不能用于恢复席位。房间号仅作展示。
+
+加入、恢复、配置的成功响应均返回会话时序参数 `handshakeMs`、`heartbeatMs`、`timeoutMs`、`reconnectWindowMs`、`retryBaseMs` 和 `retryMaxMs`。下方示例省略时序参数。恢复请求中的 lastStateVersion 必须为非负安全整数。
+
 ## 两种加入路径
 
-1. 房主显示 `http://<局域网地址>:<端口>/#join=<加入令牌>`。扫码页读取令牌并立即清理地址栏片段。仅输入 IP 和端口时，引导玩家粘贴完整链接或输入房主展示的令牌。不得凭房间号、昵称或地址直接取得席位。此交互见 [ADR 001](adr/001-room-entry.md)。
-2. 用加入令牌读取房间摘要，核对房间号。请求加入时再次原子校验令牌、roomId、waiting、未锁定、容量和昵称。去除首尾空白并按 NFC 规范化，拒绝空名、控制字符、重复名和不存在的头像。
-3. 服务端创建席位和独立会话。客户端保存会话、清除加入令牌，建立 WS。首次连接前席位处于 disconnected，超过恢复期仍未握手则释放。
-4. 同一加入令牌下重复的加入 requestId 不再分配席位，也不重发会话秘密。已持有凭证时走恢复，首次响应丢失时提示等待占位过期或由房主移除。加入记录不保存明文会话令牌。
+1. 房主显示 `http://<局域网地址>:<端口>/#join=<加入令牌>`。扫码页读取令牌并立即清理地址栏片段。仅输入 IP 和端口时，引导玩家粘贴本站链接或输入房主展示的 6 位数字凭证。不得凭房间号、昵称或地址直接取得席位。此交互见 [ADR 001](adr/001-room-entry.md)。
+2. 用加入凭证读取房间摘要，核对房间号。请求加入时再次原子校验凭证、roomId、waiting、未锁定、容量和昵称。去除首尾空白并按 NFC 规范化，拒绝空名、控制字符、重复名和不存在的头像。
+3. 服务端创建席位和独立会话。客户端保存会话、清除加入凭证，建立 WS。首次握手前席位为 disconnected，默认 120 秒未握手则释放。
+4. 同一房间内重复的加入 requestId 不再分配席位，也不重发会话秘密。已持有凭证时走恢复，首次响应丢失时提示等待占位过期或由房主移除。加入记录不保存明文会话令牌。
 
 ## 加入示例
 
-以下值仅供契约测试。请求头携带加入令牌。
+以下值仅供契约测试。请求头携带加入凭证。
 
 ```json
 {

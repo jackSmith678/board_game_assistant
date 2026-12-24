@@ -21,6 +21,8 @@ final class LobbyServer {
   final _http = LocalHttpServer();
   late final _gateway = SocketGateway(room, _publish);
   final _sources = <String, RateWindow>{};
+  final _pinFailures = <String, RateWindow>{};
+  final _roomFailures = RateWindow(30, const Duration(minutes: 1));
   Timer? _sweep;
   int _sent = 0;
   Future<void>? _closing;
@@ -78,6 +80,7 @@ final class LobbyServer {
       _sent = room.version;
       _sweep = Timer.periodic(const Duration(seconds: 1), (_) {
         room.expire();
+        _pinFailures.removeWhere((_, window) => window.expired);
         _sources.removeWhere((_, window) => window.expired);
         _publish();
       });
@@ -109,15 +112,40 @@ final class LobbyServer {
       'x-content-type-options': 'nosniff',
     },
   );
-  void _throttle(Request req) {
+  RateWindow _window(Request req, Map<String, RateWindow> windows, int limit) {
     final info = req.context['shelf.io.connection_info'] as HttpConnectionInfo?;
     final ip = info?.remoteAddress.address ?? 'unknown';
-    if (!_sources.containsKey(ip) && _sources.length >= 256) {
+    if (!windows.containsKey(ip) && windows.length >= 256) {
       throw const RoomError('SERVER_BUSY');
     }
-    _sources
-        .putIfAbsent(ip, () => RateWindow(30, const Duration(minutes: 1)))
-        .take();
+    return windows.putIfAbsent(
+      ip,
+      () => RateWindow(limit, const Duration(minutes: 1)),
+    );
+  }
+
+  // Manual PIN checks share a budget across both HTTP entry points. QR links
+  // and established sessions do not depend on the PIN budget.
+  void _authorize(Request req, String key, {required bool summary}) {
+    final failures = key.length == 6
+        ? _window(req, _pinFailures, room.config.pinFailuresPerMinute)
+        : null;
+    if (failures != null && (failures.exhausted || _roomFailures.exhausted)) {
+      throw const RoomError('RATE_LIMITED');
+    }
+    try {
+      if (summary) {
+        room.authorizeSummary(key);
+      } else {
+        room.authorizeJoin(key);
+      }
+    } on RoomError catch (e) {
+      if (failures != null && e.code == 'INVALID_JOIN_TOKEN') {
+        failures.take();
+        _roomFailures.take();
+      }
+      rethrow;
+    }
   }
 
   Future<Json> _body(Request req) async {
@@ -126,7 +154,7 @@ final class LobbyServer {
     }
     final bytes = <int>[];
     await for (final chunk in req.read().timeout(const Duration(seconds: 5))) {
-      if (bytes.length + chunk.length > maxBytes) {
+      if (bytes.length + chunk.length > maxClientBytes) {
         throw const RoomError('MESSAGE_TOO_LARGE');
       }
       bytes.addAll(chunk);
@@ -153,23 +181,25 @@ final class LobbyServer {
       final key = auth.startsWith('Bearer ') ? auth.substring(7) : '';
       if (path == 'api/room') {
         if (key.isEmpty) throw const RoomError('INVALID_JOIN_TOKEN');
-        room.authorizeSummary(key);
+        _authorize(req, key, summary: true);
         return ok(room.summary());
       }
       if (path == 'api/config') {
         room.session(key);
         return ok({
           'protocolVersion': protocolVersion,
-          'assetVersion': '0.2.0',
-          ...sessionTiming,
+          'assetVersion': '0.3.1',
+          ...room.config.timing,
         });
       }
-      if (path == 'api/join') _throttle(req);
+      if (path == 'api/join') {
+        _window(req, _sources, room.config.joinsPerMinute).take();
+      }
       final body = await _body(req);
       id = requestId(body);
       checkVersion(body);
       if (path == 'api/join') {
-        room.authorizeJoin(key);
+        _authorize(req, key, summary: false);
         if (body['nickname'] is! String ||
             body['avatarId'] is! String ||
             body['roomId'] is! String ||
@@ -195,10 +225,13 @@ final class LobbyServer {
         _publish();
         return ok({'left': true});
       }
-      if (body['lastStateVersion'] is! int || body.length != 4) throw invalid;
+      if (!isVersion(body['lastStateVersion']) || body.length != 4) {
+        throw invalid;
+      }
       return ok({
         'roomId': room.id,
         'playerId': session.playerId,
+        ...room.config.timing,
         'stateVersion': room.version,
       });
     } on RoomError catch (e) {
@@ -217,6 +250,7 @@ final class LobbyServer {
     _sweep?.cancel();
     room.close();
     _sources.clear();
+    _pinFailures.clear();
     try {
       await _gateway.close();
     } finally {

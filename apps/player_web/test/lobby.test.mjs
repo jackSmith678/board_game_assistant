@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { invitation, acceptSnapshot, readSeat } from '../src/lobby.ts'
 
-test('pasted code or same-origin invitation only, never a room number', () => {
+test('manual six-digit PIN preserves leading zeros, QR requires a same-origin invitation', () => {
   const url = 'http://192.168.1.3:8080'
   const key = 'aBcD_1234567890-xYz234'
   assert.equal(invitation('  ' + key + ' ', url), key)
   assert.equal(invitation(url + '/#join=' + key, url), key)
   assert.equal(invitation('http://other.invalid/#join=' + key, url), '')
-  assert.equal(invitation('888888', url), '')
+  assert.equal(invitation(' 006701 ', url), '006701')
+  for (const invalid of ['12345', '1234567', '12a345', '１２３４５６', url + '/#join=123456'])
+    assert.equal(invitation(invalid, url), '')
   assert.equal(invitation(url + '/?join=' + key, url), '')
 })
 test('reject stale, wrong-room and wrong-protocol snapshots', () => {

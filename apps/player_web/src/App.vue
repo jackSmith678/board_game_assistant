@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { avatars, acceptSnapshot, invitation, readSeat, requestId } from './lobby'
-import type { Identity, Snapshot, Envelope } from './lobby'
+import { avatars, invitation, readSeat, requestId, timing } from './lobby'
+import { Realtime, ApiError } from './realtime'
+import type { Identity, Snapshot, Timing } from './lobby'
 
 type Summary = {
   roomId: string
@@ -20,13 +21,11 @@ const lobby = ref<Snapshot | null>(null)
 const me = computed(() => lobby.value?.players.find((p) => p.playerId === seat.value?.playerId))
 const busy = ref(false)
 const connected = ref(false)
-const pending = ref('')
+const pending = ref(false)
 const note = ref('')
 const confirming = ref(false)
 let key = ''
-let version = 0
-let socket: WebSocket | undefined
-let timeout = 0
+let connection: Realtime | undefined
 let first = location.hash ? invitation(location.href, location.origin) : ''
 if (location.hash) history.replaceState(null, '', location.pathname)
 function save(identity: Identity | null) {
@@ -38,113 +37,43 @@ function save(identity: Identity | null) {
     if (identity) note.value = '浏览器未开启会话存储，刷新后可能需要重新加入。'
   }
 }
-function detach() {
-  window.clearTimeout(timeout)
-  const previous = socket
-  socket = undefined
-  previous?.close()
-  connected.value = false
-  pending.value = ''
-}
 function end(reason: string) {
-  detach()
+  connection?.stop()
+  connection = undefined
+  connected.value = pending.value = false
   save(null)
   confirming.value = false
   lobby.value = null
-  version = 0
   summary.value = null
   key = ''
   code.value = ''
   nickname.value = ''
   note.value = reason
 }
-function lost() {
-  detach()
-  note.value = '连接中断，请确认房主仍在前台并检查网络。'
+
+function connect(recover: boolean) {
+  const saved = seat.value
+  if (!saved) return
+  connection?.stop()
+  connection = new Realtime(saved, {
+    open() {
+      const url = new URL('/ws', location.href)
+      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      return new WebSocket(url)
+    },
+    recover: (lastStateVersion) =>
+      api('reconnect', saved.sessionToken, { roomId: saved.roomId, lastStateVersion }),
+    state(current) {
+      lobby.value = current.lobby
+      connected.value = current.connected
+      pending.value = current.pending
+      note.value = current.note
+    },
+    end,
+  })
+  return connection.start(recover)
 }
-function transmit(type: string, payload: object, id = requestId()) {
-  if (socket?.readyState !== WebSocket.OPEN || !seat.value) return
-  socket.send(
-    JSON.stringify({
-      protocolVersion: 1,
-      requestId: id,
-      roomId: seat.value.roomId,
-      timestamp: Date.now(),
-      type,
-      payload,
-    }),
-  )
-}
-function connect() {
-  detach()
-  if (!seat.value) return
-  note.value = ''
-  const url = new URL('/ws', location.href)
-  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const ws = new WebSocket(url)
-  socket = ws
-  timeout = window.setTimeout(lost, 7000)
-  ws.onopen = () => {
-    if (ws === socket && seat.value)
-      transmit('session.hello', { sessionToken: seat.value.sessionToken })
-  }
-  ws.onclose = () => {
-    if (ws === socket) lost()
-  }
-  ws.onmessage = (e) => {
-    if (ws !== socket || !seat.value) return
-    let msg: Envelope
-    try {
-      msg = JSON.parse(e.data)
-    } catch {
-      return
-    }
-    if (msg.protocolVersion !== 1 || msg.roomId !== seat.value.roomId) return
-    if (msg.type === 'session.accepted' && msg.payload.playerId !== seat.value.playerId) {
-      end('身份不匹配，请重新加入。')
-      return
-    }
-    if (msg.type === 'room.closed') {
-      end('房主已关闭房间')
-      return
-    }
-    if (msg.type === 'session.ended') {
-      end(
-        msg.payload.reason === 'PLAYER_KICKED'
-          ? '你已被房主移出房间。'
-          : msg.payload.reason === 'SESSION_REPLACED'
-            ? '已在其他页面连接。'
-            : '会话已结束，请重新加入。',
-      )
-      return
-    }
-    if (msg.type === 'session.error') {
-      const error = msg.payload.message ?? '请求未完成'
-      if (
-        ['SESSION_EXPIRED', 'ROOM_NOT_FOUND', 'ROOM_CLOSED'].includes(msg.payload.errorCode ?? '')
-      ) {
-        end(error)
-        return
-      }
-      if (msg.requestId === pending.value) {
-        pending.value = ''
-        window.clearTimeout(timeout)
-      }
-      note.value = error
-      return
-    }
-    if (msg.type === 'room.action_result' && msg.requestId === pending.value) {
-      pending.value = ''
-      window.clearTimeout(timeout)
-    }
-    if (acceptSnapshot(msg, seat.value.roomId, version)) {
-      version = msg.stateVersion
-      lobby.value = msg.payload
-      if (!connected.value) window.clearTimeout(timeout)
-      connected.value = true
-    }
-  }
-}
+
 async function api<T>(path: string, token: string, fields?: object): Promise<T> {
   const abort = new AbortController()
   const timer = window.setTimeout(() => abort.abort(), 7000)
@@ -163,15 +92,7 @@ async function api<T>(path: string, token: string, fields?: object): Promise<T> 
         : undefined,
     })
     const data = await reply.json()
-    if (!reply.ok) {
-      if (
-        ['INVALID_JOIN_TOKEN', 'SESSION_EXPIRED', 'ROOM_CLOSED', 'ROOM_NOT_FOUND'].includes(
-          data.errorCode,
-        )
-      )
-        end(data.message)
-      throw new Error(data.message ?? '请求失败')
-    }
+    if (!reply.ok) throw new ApiError(data.errorCode, data.message ?? '请求失败')
     return data.data
   } finally {
     window.clearTimeout(timer)
@@ -184,6 +105,13 @@ async function run(fn: () => Promise<void>) {
   try {
     await fn()
   } catch (e) {
+    if (
+      e instanceof ApiError &&
+      ['INVALID_JOIN_TOKEN', 'SESSION_EXPIRED', 'ROOM_CLOSED', 'ROOM_NOT_FOUND'].includes(e.code)
+    ) {
+      end(e.message)
+      return
+    }
     note.value =
       e instanceof Error &&
       !(e instanceof TypeError || e instanceof DOMException || e instanceof SyntaxError)
@@ -196,7 +124,7 @@ async function run(fn: () => Promise<void>) {
 function verify() {
   const value = invitation(code.value, location.origin)
   if (!value) {
-    note.value = '请填写房主提供的加入凭证或本站邀请链接，房间号无法入座。'
+    note.value = '请输入 6 位数字凭证或粘贴本站邀请链接。'
     return
   }
   return run(async () => {
@@ -210,7 +138,7 @@ function join() {
   const room = summary.value
   if (!room || !nickname.value.trim()) return
   return run(async () => {
-    const reply = await api<Identity>('join', key, {
+    const reply = await api<Identity & Timing>('join', key, {
       roomId: room.roomId,
       nickname: nickname.value,
       avatarId: avatar.value,
@@ -220,27 +148,18 @@ function join() {
       roomCode: room.roomCode,
       playerId: reply.playerId,
       sessionToken: reply.sessionToken,
+      timing: timing(reply),
     })
     key = ''
     summary.value = null
-    version = 0
-    connect()
+    await connect(false)
   })
 }
 function resume() {
-  const saved = seat.value
-  if (!saved) return
-  return run(async () => {
-    await api('reconnect', saved.sessionToken, { roomId: saved.roomId, lastStateVersion: version })
-    if (seat.value === saved) connect()
-  })
+  return connection?.start(true)
 }
 function ready() {
-  if (!connected.value || pending.value || !me.value) return
-  pending.value = requestId()
-  note.value = ''
-  transmit('player.ready', { isReady: !me.value.isReady }, pending.value)
-  timeout = window.setTimeout(lost, 6000)
+  if (me.value) connection?.ready(!me.value.isReady)
 }
 function leave() {
   const saved = seat.value
@@ -250,18 +169,30 @@ function leave() {
     end('你已离开房间。')
   })
 }
+function offline() {
+  connection?.offline()
+}
+function visibilityChanged() {
+  connection?.visibility(document.hidden)
+}
+function online() {
+  if (!document.hidden && !connected.value && seat.value) resume()
+}
 function restore(e: PageTransitionEvent) {
   if (e.persisted && seat.value) resume()
 }
 onMounted(async () => {
+  document.addEventListener('visibilitychange', visibilityChanged)
   window.addEventListener('pageshow', restore)
+  window.addEventListener('online', online)
+  window.addEventListener('offline', offline)
   try {
     seat.value = readSeat(sessionStorage.getItem(storeKey))
   } catch {
     /* Private browsing may block storage. */
   }
   // A new invitation can reuse a tab that still holds a previous room's seat.
-  if (seat.value) await resume()
+  if (seat.value) await connect(true)
   if (!seat.value && first) {
     code.value = first
     verify()
@@ -269,8 +200,11 @@ onMounted(async () => {
   first = ''
 })
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', visibilityChanged)
   window.removeEventListener('pageshow', restore)
-  detach()
+  window.removeEventListener('online', online)
+  window.removeEventListener('offline', offline)
+  connection?.stop()
 })
 </script>
 
@@ -280,7 +214,7 @@ onUnmounted(() => {
   <template v-if="seat">
     <section class="hero">
       <small
-        >房间 {{ seat.roomCode }} · {{ connected ? '已连接' : note ? '未连接' : '连接中' }}</small
+        >房间 {{ seat.roomCode }} · {{ connected ? '已连接' : note ? '恢复中' : '连接中' }}</small
       >
       <h1>等待大厅</h1>
       <p v-if="lobby">
@@ -289,6 +223,9 @@ onUnmounted(() => {
       </p>
     </section>
     <section v-if="lobby" class="panel">
+      <p v-if="!connected" class="hint">
+        请保留此标签页，联网后会自动恢复原席位。以下为断线前的名单。
+      </p>
       <div class="row">
         <h2>本桌玩家</h2>
         <strong>{{ lobby.players.length }} / {{ lobby.maxPlayers }}</strong>
@@ -305,10 +242,10 @@ onUnmounted(() => {
         </li>
       </ul>
     </section>
-    <button v-if="connected" :disabled="!!pending || !me || busy" @click="ready">
+    <button v-if="connected" :disabled="pending || !me || busy" @click="ready">
       {{ me?.isReady ? '取消准备' : '准备' }}
     </button>
-    <button v-else-if="note" :disabled="busy" @click="resume">恢复原席位</button>
+    <button v-else-if="note" :disabled="busy" @click="resume">立即重试</button>
     <p v-if="connected" class="hint">本版仅同步大厅状态，准备后不会自动开局。</p>
     <button v-if="!confirming" class="plain" :disabled="busy" @click="confirming = true">
       离开房间
@@ -337,14 +274,15 @@ onUnmounted(() => {
         {{ summary.playerCount }} / {{ summary.maxPlayers }} 人已入座 ·
         {{ summary.isLocked ? '已锁定' : '开放加入' }}
       </p>
-      <p v-else>扫描房主的二维码，或输入房主展示的加入凭证。</p>
+      <p v-else>扫描房主的二维码，或输入二维码下方的 6 位数字。</p>
     </section>
     <form v-if="!summary" class="panel" @submit.prevent="verify">
-      <label for="code">加入凭证</label>
+      <label for="code">6 位加入凭证</label>
       <input
         id="code"
         v-model="code"
-        placeholder="凭证或完整邀请链接"
+        inputmode="numeric"
+        placeholder="6 位数字或粘贴邀请链接"
         type="password"
         autocomplete="off"
         autocapitalize="none"

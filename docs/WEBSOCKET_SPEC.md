@@ -20,7 +20,7 @@
 
 | type | payload 必填字段 | 结果 |
 |---|---|---|
-| session.hello | sessionToken | 绑定会话，仅握手一次 |
+| session.hello | sessionToken | 绑定会话，仅握手一次。可附带非负整数 lastStateVersion |
 | player.ready | isReady 布尔值 | 显式设值，避免重复切换 |
 | room.sync | lastStateVersion | 请求当前完整快照 |
 | game.action | matchId、phaseId、actionType、params | 由插件验证参数和资格 |
@@ -45,7 +45,7 @@
 
 | type | payload 字段与行为 |
 |---|---|
-| session.accepted | playerId、heartbeatMs、timeoutMs、reconnectWindowMs |
+| session.accepted | playerId、handshakeMs、heartbeatMs、timeoutMs、reconnectWindowMs、retryBaseMs、retryMaxMs |
 | room.snapshot | 当前房间及本人的完整视图，按下例替换缓存 |
 | room.action_result | 准备或管理动作成功，返回 applied 和提交后的 stateVersion |
 | game.action_result | 游戏动作成功，返回 applied 和提交后的 stateVersion |
@@ -76,9 +76,15 @@
 }
 ```
 
+## 阶段 03 的在线判定
+
+浏览器在收到首份有效快照后按下发间隔发送 session.ping，收到相同 requestId 的 session.pong 才续期。房主在握手成功后监测已鉴权客户端消息。超过失联阈值时尽力发送 session.reconnect_required，reason 为 HEARTBEAT_TIMEOUT，随后断开并广播离线状态。握手超时返回 HANDSHAKE_TIMEOUT 并关闭本条连接。协议版本不符返回 UNSUPPORTED_PROTOCOL，停止重试并提示刷新。
+
+锁屏或离线满 2 小时后，已入座玩家仍可恢复原身份。服务端默认留出额外 5 分钟用于重新联网。原页面重新可见且心跳已超时时，立即发起恢复。恢复请求和握手均可携带原版本。服务端发送完整快照，不依赖客户端补发旧动作。独立视图或心跳表明房间版本领先时，玩家端只发出一条等待中的 room.sync。以完整快照为准，拒收主持视图和跨局补充。各类型样例见 [共享测试数据](../test/fixtures/realtime.json)。
+
 ## 消息顺序与恢复
 
-1. 阶段 02 实现 session.hello、session.accepted、player.ready、room.action_result、room.snapshot、session.error、session.ended 和 room.closed。阶段 03 实现其余会话能力及消息解析，阶段 04 接入真实游戏逻辑。
+1. 阶段 02 实现 session.hello、session.accepted、player.ready、room.action_result、room.snapshot、session.error、session.ended 和 room.closed。阶段 03 实现自动恢复、心跳和缺口同步，阶段 04 接入真实游戏逻辑。
 2. 每次变更先提交，再回传结果和按接收者生成的完整快照。只返回动作结果时不能推进本地版本。没有权限的视图固定为 null。结束本局时清除旧私密视图。
 3. v1 基线使用完整快照。独立视图消息用于同版本补充，只接受当前房间、对局、阶段和已应用版本一致的消息。更高版本先发 room.sync，忽略旧版本。不得拼接跨版本视图。
 4. 重连沿用同一 sessionId 和去重记录。新连接鉴权成功后替换旧连接，旧连接收到 SESSION_REPLACED 后清除本地凭证且不再自动重连。忽略非活动 connectionId 的迟到回调。

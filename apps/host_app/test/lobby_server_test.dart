@@ -14,12 +14,18 @@ void main() {
   late HttpClient client;
   late LobbyServer server;
   final sockets = <WebSocket>[];
-  setUp(() async {
+  Future<void> startServer(
+    RealtimeConfig config, {
+    int Function()? clock,
+  }) async {
     token = secureId();
     final room = RoomCoordinator(
       mode: HostMode.spectator,
       capacity: 2,
       invitation: token,
+      pin: '000042',
+      config: config,
+      clock: clock,
     );
     roomId = room.id;
     final assets = AssetWebHost({
@@ -30,6 +36,17 @@ void main() {
     await server.start(['192.168.1.2'], preferred: 0);
     base = 'http://127.0.0.1:${server.port}';
     client = HttpClient()..findProxy = (_) => 'DIRECT';
+  }
+
+  setUp(() async {
+    await startServer(
+      const RealtimeConfig(
+        handshakeMs: 500,
+        heartbeatMs: 100,
+        timeoutMs: 800,
+        reconnectWindowMs: 3000,
+      ),
+    );
   });
   tearDown(() async {
     await server.stop();
@@ -295,5 +312,217 @@ void main() {
         expect(error['payload']['errorCode'], 'RATE_LIMITED');
       }
     }
+  });
+  test(
+    'PIN works for summary and join but never for session recovery',
+    () async {
+      await api('room', key: server.room.code, status: 401);
+      final summary = await api('room', key: '000042');
+      expect(summary['data']['roomId'], roomId);
+      final reply = await api(
+        'join',
+        key: '000042',
+        body: {'nickname': 'pin', 'avatarId': 'leaf'},
+        status: 201,
+      );
+      final session = reply['data']['sessionToken'];
+      expect(session, hasLength(22));
+      await api(
+        'reconnect',
+        key: '000042',
+        body: {'lastStateVersion': 0},
+        status: 401,
+      );
+      final config = await api('config', key: session);
+      expect(config['data']['timeoutMs'], 800);
+      expect(config['data']['reconnectWindowMs'], 3000);
+    },
+  );
+  test(
+    'wrong PIN budget spans summary and join, without blocking QR or sessions',
+    () async {
+      for (var i = 0; i < 5; i++) {
+        await api('room', key: '000001', status: 401);
+      }
+      await api('room', key: '000042', status: 429);
+      await api(
+        'join',
+        key: '000042',
+        body: {'nickname': 'pin', 'avatarId': 'leaf'},
+        status: 429,
+      );
+      final a = await join('a');
+      await api('room', key: a['sessionToken']);
+    },
+  );
+  test(
+    'unbound connection times out and a silent peer is marked offline',
+    () async {
+      final idle = StreamIterator(await open());
+      final error = await next(idle, 'session.error');
+      expect(error['payload']['errorCode'], 'HANDSHAKE_TIMEOUT');
+      final a = await join('a');
+      final s = await hello(a['sessionToken']);
+      expect(
+        (await next(s, 'session.reconnect_required'))['payload']['reason'],
+        'HEARTBEAT_TIMEOUT',
+      );
+      expect(server.room.players.single.connected, isFalse);
+      await hello(a['sessionToken']);
+      expect(server.room.players.single.connected, isTrue);
+    },
+  );
+  test('heartbeat and sync keep version, duplicate after reconnect returns original commit', () async {
+    final a = await join('a');
+    var s = await hello(a['sessionToken']);
+    final ws = sockets.last;
+    final version = server.room.version;
+    ws.add(jsonEncode(msg('session.ping', {}, id: 'p')));
+    final pong = await next(s, 'session.pong');
+    expect(pong['requestId'], 'p');
+    expect(pong['payload']['serverTime'], isA<int>());
+    expect(pong['stateVersion'], version);
+    final ready = jsonEncode(
+      msg('player.ready', {'isReady': true}, id: 'once'),
+    );
+    ws.add(ready);
+    final ack = await next(s, 'room.action_result');
+    await next(s, 'room.snapshot');
+    await ws.close();
+    await s.moveNext();
+    server.lock(true);
+    await api(
+      'reconnect',
+      key: a['sessionToken'],
+      body: {'lastStateVersion': version},
+    );
+    s = await hello(a['sessionToken']);
+    final now = server.room.version;
+    sockets.last.add(ready);
+    final replay = await next(s, 'room.action_result');
+    expect(replay['stateVersion'], ack['stateVersion']);
+    sockets.last.add(
+      jsonEncode(msg('player.ready', {'isReady': false}, id: 'once')),
+    );
+    expect(
+      (await next(s, 'session.error'))['payload']['errorCode'],
+      'REQUEST_ID_CONFLICT',
+    );
+    sockets.last.add(
+      jsonEncode(msg('room.sync', {'lastStateVersion': version}, id: 'sync')),
+    );
+    final snapshot = await next(s, 'room.snapshot');
+    expect(snapshot['stateVersion'], now);
+    expect(snapshot['payload']['isLocked'], isTrue);
+    expect(snapshot['payload']['players'][0]['isReady'], isTrue);
+    expect(server.room.players, hasLength(1));
+  });
+  test(
+    'invalid envelopes, wrong versions, and oversize messages fail safely',
+    () async {
+      final a = await join('a');
+      final s = await hello(a['sessionToken']);
+      final ws = sockets.last;
+      final v = server.room.version;
+      final ping = msg('session.ping', {});
+      for (final (raw, code) in [
+        ('{', 'INVALID_REQUEST'),
+
+        (jsonEncode({...ping, 'playerId': 'other'}), 'INVALID_REQUEST'),
+        (jsonEncode(msg('unknown', {})), 'INVALID_REQUEST'),
+        (
+          jsonEncode(msg('room.sync', {'lastStateVersion': -1})),
+          'INVALID_REQUEST',
+        ),
+        (
+          jsonEncode(
+            msg('game.action', {
+              'matchId': 'old',
+              'phaseId': 'old',
+              'actionType': 'play',
+              'params': {},
+            }),
+          ),
+          'STALE_MATCH',
+        ),
+        (
+          jsonEncode(msg('session.ping', {'playerId': 'other'})),
+          'INVALID_REQUEST',
+        ),
+      ]) {
+        ws.add(raw);
+        expect((await next(s, 'session.error'))['payload']['errorCode'], code);
+      }
+      expect(server.room.version, v);
+      ws.add('汉' * 6000);
+      expect(
+        (await next(s, 'session.error'))['payload']['errorCode'],
+        'MESSAGE_TOO_LARGE',
+      );
+      await api('health');
+      await hello(a['sessionToken']);
+    },
+  );
+  test('unsupported handshake version rejected before binding', () async {
+    final socket = await open();
+    final s = StreamIterator(socket);
+    socket.add(
+      jsonEncode({
+        ...msg('session.hello', {'sessionToken': 'secret'}),
+        'protocolVersion': 2,
+      }),
+    );
+    expect(
+      (await next(s, 'session.error'))['payload']['errorCode'],
+      'UNSUPPORTED_PROTOCOL',
+    );
+    expect(await s.moveNext(), isFalse);
+  });
+  test('HTTP recovery and WS authentication keep the same seat after two hours offline', () async {
+    await server.stop();
+    client.close(force: true);
+    var now = 0;
+    await startServer(const RealtimeConfig(), clock: () => now);
+    final a = await join('a');
+    final secret = a['sessionToken'] as String;
+    final before = await hello(secret);
+    sockets.last.add(jsonEncode(msg('player.ready', {'isReady': true})));
+    await next(before, 'room.action_result');
+    final version = (await next(before, 'room.snapshot'))['stateVersion'];
+    await sockets.last.close();
+    expect(await before.moveNext(), isFalse);
+    expect(server.room.players.single.connected, isFalse);
+    server.lock(true);
+    now += const Duration(hours: 2).inMilliseconds;
+    server.room.expire();
+    final response = await api(
+      'reconnect',
+      key: secret,
+      body: {'lastStateVersion': version},
+    );
+    expect(response['data']['playerId'], a['playerId']);
+    expect(response['data']['reconnectWindowMs'], greaterThan(now));
+    final ws = await open();
+    final after = StreamIterator(ws);
+    ws.add(
+      jsonEncode(
+        msg('session.hello', {
+          'sessionToken': secret,
+          'lastStateVersion': version,
+        }),
+      ),
+    );
+    final accepted = await next(after, 'session.accepted');
+    expect(
+      accepted['payload']['reconnectWindowMs'],
+      response['data']['reconnectWindowMs'],
+    );
+    final snapshot = await next(after, 'room.snapshot');
+    expect(snapshot['stateVersion'], greaterThan(version));
+    expect(snapshot['payload']['isLocked'], isTrue);
+    final player = (snapshot['payload']['players'] as List).single;
+    expect(player['playerId'], a['playerId']);
+    expect(player['isReady'], isTrue);
+    expect(player['connectionStatus'], 'connected');
   });
 }

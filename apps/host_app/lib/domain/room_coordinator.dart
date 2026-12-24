@@ -10,6 +10,14 @@ final _random = Random.secure();
 String secureId() => base64Url
     .encode(List.generate(16, (_) => _random.nextInt(256)))
     .replaceAll('=', '');
+String sixDigits({String? except}) {
+  String digits;
+  do {
+    digits = _random.nextInt(1000000).toString().padLeft(6, '0');
+  } while (digits == except);
+  return digits;
+}
+
 int _now() => DateTime.now().millisecondsSinceEpoch;
 List<int> _digest(String value) => sha256.convert(utf8.encode(value)).bytes;
 bool _same(List<int> a, List<int> b) {
@@ -35,21 +43,30 @@ final class RoomCoordinator {
     required this._mode,
     required this.capacity,
     required String invitation,
+    required String pin,
+    this.config = const RealtimeConfig(),
     int Function()? clock,
   }) : _invite = _digest(invitation),
+       code = sixDigits(except: pin),
+       _pin = _digest(pin),
        _clock = clock ?? _now {
-    if (capacity < 2 || capacity > 10 || invitation.isEmpty) {
+    config.validate();
+    if (capacity < 2 ||
+        capacity > 10 ||
+        invitation.length != 22 ||
+        !RegExp(r'^[0-9]{6}$').hasMatch(pin)) {
       throw const RoomError('INVALID_REQUEST');
     }
   }
   final int Function() _clock;
   final int capacity;
   final id = secureId();
-  final code = _random.nextInt(1000000).toString().padLeft(6, '0');
+  final String code;
+  final RealtimeConfig config;
   final _seats = <String, Seat>{};
   final _sessions = <String, PlayerSession>{};
   final _joins = <String>{};
-  List<int>? _invite;
+  List<int>? _invite, _pin;
   RoomStatus _status = RoomStatus.creating;
   HostMode _mode;
   bool _locked = false;
@@ -103,15 +120,18 @@ final class RoomCoordinator {
 
   void authorizeJoin(String token) {
     _live();
-    if (!_same(_digest(token), _invite!)) {
+    if (!_validInvite(token, _digest(token))) {
       throw const RoomError('INVALID_JOIN_TOKEN');
     }
   }
 
+  bool _validInvite(String token, List<int> digest) =>
+      token.length == 6 ? _same(digest, _pin!) : _same(digest, _invite!);
+
   void authorizeSummary(String token) {
     _live();
     final digest = _digest(token);
-    if (!_same(digest, _invite!) && _findSession(digest) == null) {
+    if (!_validInvite(token, digest) && _findSession(digest) == null) {
       throw const RoomError('INVALID_JOIN_TOKEN');
     }
   }
@@ -172,13 +192,14 @@ final class RoomCoordinator {
     _sessions[seat.playerId] = PlayerSession._(
       seat.playerId,
       _digest(key),
-      _clock() + reconnectWindowMs,
+      _clock() + config.initialConnectionWindowMs,
     );
     _version++;
     return {
       'roomId': id,
       'playerId': seat.playerId,
       'sessionToken': key,
+      ...config.timing,
       'stateVersion': version,
     };
   }
@@ -196,7 +217,7 @@ final class RoomCoordinator {
   void disconnect(PlayerSession s) {
     if (_sessions[s.playerId] != s || s._expires != null) return;
     _seats[s.playerId]!.connected = false;
-    s._expires = _clock() + reconnectWindowMs;
+    s._expires = _clock() + config.reconnectWindowMs;
     _version++;
   }
 
@@ -288,7 +309,7 @@ final class RoomCoordinator {
   void close() {
     if (_status == RoomStatus.closed) return;
     _status = RoomStatus.closed;
-    _invite = null;
+    _invite = _pin = null;
     _joins.clear();
     _sessions.clear();
     _seats.clear();
