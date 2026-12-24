@@ -401,6 +401,7 @@ export class Realtime {
       }
       if (this.hidden || snapshot.status === 'finished') snapshot.privateState = null
       this.version = m.stateVersion
+      if (snapshot.matchId) snapshot.serverOffsetMs = m.timestamp - Date.now()
       this.lobby = snapshot
       clearTimeout(this.sync)
       this.sync = undefined

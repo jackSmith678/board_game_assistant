@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_common/game_common.dart';
 import 'package:game_models/game_models.dart';
+import 'package:game_plugins/game_plugins.dart';
 import 'package:game_protocol/game_protocol.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../application/host_controller.dart';
 import '../infrastructure/lobby_server.dart';
+import 'match_board.dart';
 
 const _green = Color(0xff124d42);
 const _muted = Color(0xff45675d);
@@ -48,6 +50,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final host = HostController();
   HostMode mode = HostMode.player;
   int capacity = 6;
+  String _theme = 'all';
   bool _busy = false, _invalidBundle = false, _probing = false;
   int? _count;
   String? _permission;
@@ -191,6 +194,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     listenable: host,
     builder: (context, _) {
       final server = host.server;
+      final view = server?.room.hostSnapshot();
+      final matchId = view?['matchId'];
       return PopScope(
         canPop: server == null,
         onPopInvokedWithResult: (popped, _) {
@@ -202,7 +207,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 540),
                 child: SingleChildScrollView(
-                  key: ValueKey(server),
+                  key: ValueKey((
+                    server,
+                    matchId,
+                    view?['status'] == 'finished',
+                  )),
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -246,7 +255,37 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         ),
                         _gap,
                       ],
-                      if (server == null) ..._setup() else ..._lobby(server),
+                      if (server == null)
+                        ..._setup()
+                      else if (matchId != null)
+                        MatchBoard(
+                          snapshot: view!,
+                          onPlay: (action) => _act(
+                            () => server.hostPlay(
+                              matchId,
+                              view['phaseId'],
+                              action,
+                            ),
+                          ),
+                          onPause: () => _act(server.pause),
+                          onResume: () => _act(server.resume),
+                          onReturn: () => _act(server.returnToLobby),
+                          onFinish: () async {
+                            if (await _confirm(
+                                  '结束本局？',
+                                  '本局将中止，保留房间，不公布暗号或身份。',
+                                  '确认结束',
+                                ) &&
+                                mounted &&
+                                host.server == server &&
+                                server.room.hostSnapshot()['matchId'] ==
+                                    matchId) {
+                              _act(server.finish);
+                            }
+                          },
+                        )
+                      else
+                        ..._lobby(server),
                       _gap,
                       const Text(
                         '请在可信 Wi-Fi 或热点内使用。房主需保持应用在前台。无法互访时，请检查访客网络或 AP 隔离。',
@@ -294,7 +333,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 5),
         const Text(
-          '朋友用浏览器扫码入座，无需安装应用。',
+          '词间暗号  ·  3 至 10 人  ·  扫码入座',
           style: TextStyle(color: Color(0xffd3ebe3), height: 1.6),
         ),
         _gap,
@@ -376,6 +415,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         onPressed: _busy || host.busy ? null : _run,
         child: Text(_count == null ? '重新检查' : '检查玩家页面'),
       ),
+      if (capacity < 3) const Text('2 席只能使用大厅。词间暗号至少需要 3 席。', style: _caption),
       Text('等待大厅  ·  协议 v${widget.protocol}  ·  支持断线后自动恢复', style: _caption),
     ];
   }
@@ -556,7 +596,55 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           onPressed: () => _switch(server),
           child: Text(player ? '切换为仅主持' : '切换为参与游戏'),
         ),
-        const Text('本版仅验证大厅同步，全部准备后不会自动开局。', style: _caption),
+      ]),
+      _gap,
+      _panel([
+        const Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('词间暗号', style: _heading),
+                  Text('3 至 10 人 · 1 名卧底', style: _caption),
+                ],
+              ),
+            ),
+            CustomPaint(size: Size(72, 62), painter: CardMark()),
+          ],
+        ),
+        _gap,
+        const Text('每人轮流描述 45 秒，匿名投票 30 秒。平票加投一次，再平或全弃票则平局。', style: _caption),
+        const Text('找出卧底，普通方获胜。卧底坚持到只剩一名普通玩家就获胜。', style: _caption),
+        _gap,
+        const Text('选择词库', style: _heading),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final item in Undercover.themes.entries)
+              ChoiceChip(
+                label: Text(item.value),
+                selected: _theme == item.key,
+                onSelected: (_) => setState(() => _theme = item.key),
+              ),
+          ],
+        ),
+        _gap,
+        _primary(
+          '开始游戏',
+          room.canStart
+              ? () => _act(() => server.startGame(options: {'theme': _theme}))
+              : null,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          room.canStart
+              ? '全部就绪，开局后将锁定本局名单。'
+              : room.capacity < 3
+              ? '本房间仅有 2 席，请重新创建至少 3 席的房间。'
+              : '至少 3 人入座，所有人在线并准备后即可开始。',
+          style: _caption,
+        ),
       ]),
     ];
   }

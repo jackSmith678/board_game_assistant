@@ -30,11 +30,11 @@
 ## 当前接入方式
 
 1. 实现 [GamePlugin](../packages/game_core/lib/src/contracts.dart)，状态使用不可变对象。业务拒绝抛出 `GameError`。成功时返回 `GameStep`，默认切换阶段实例。只更新状态且沿用期限时设置 `nextPhase: false`。限时阶段由 `durationMs` 返回正整数，非限时阶段返回 null。
-2. 在 [GameRegistry](../packages/game_plugins/lib/game_plugins.dart) 注册插件，提供实际可用的本地资源名称。按 `id` 和 `version` 取得 `RegisteredGame`，在房主端创建房间时传入 `game`。默认房间没有注册游戏。所有席位都在线且准备后，管理端调用 `LobbyServer.startGame(options: ...)`。
+2. 在 [GameRegistry](../packages/game_plugins/lib/game_plugins.dart) 注册插件，提供实际可用的本地资源名称。按 `id` 和 `version` 取得 `RegisteredGame`，在房主端创建房间时传入 `game`。阶段 05 的 [HostController](../apps/host_app/lib/application/host_controller.dart) 注册 [Undercover](../packages/game_plugins/lib/src/undercover.dart)。直接创建协调器时仍可省略插件以测试纯大厅。所有席位都在线且准备后，管理端调用 `LobbyServer.startGame(options: ...)`。
 3. [协调器](../packages/game_core/lib/src/coordinator.dart) 接收 `Play`，由房间或服务端计时器提供 `PhaseTimeout`、`Departures`、`EndMatch`。插件必须处理内部事件。结束命令必须返回终局，超时必须推进阶段或终局。暂停期间的永久离开在恢复时按集合一次交给插件处理。
 4. 主持管理操作通过房主应用调用。参与型房主使用 `hostPlay` 和独立席位。浏览器的 `Realtime.play` 从当前快照读取对局与阶段，直接使用已绑定的连接，不传入操作者身份。
 
-[测试插件](../test/support/secrets.dart) 仅在测试中加载。[真实 WebSocket 用例](../apps/host_app/test/lobby_server_test.dart) 展示如何为同一插件验证两位玩家和主持视图。生产环境接入下一款游戏前须确认规则，另行制作两端视图。
+[测试插件](../test/support/secrets.dart) 仅在测试中加载。[真实 WebSocket 用例](../apps/host_app/test/lobby_server_test.dart) 展示如何为同一插件验证两位玩家和主持视图。[正式对局用例](../apps/host_app/test/undercover_server_test.dart) 通过生产注册入口验证两种房主模式。接入下一款游戏前须确认规则，另行制作两端视图。
 
 ## 新增游戏的验收
 

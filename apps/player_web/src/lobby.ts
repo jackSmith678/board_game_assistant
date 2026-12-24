@@ -43,6 +43,7 @@ export type Snapshot = {
   gameVersion?: string
   contentVersion?: string
   phase?: string
+  serverOffsetMs?: number
   deadline?: number | null
   remainingMs?: number | null
   departedIds?: string[]

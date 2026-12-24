@@ -206,7 +206,7 @@ final class LobbyServer {
         room.session(key);
         return ok({
           'protocolVersion': protocolVersion,
-          'assetVersion': '0.4.0',
+          'assetVersion': '0.5.0',
           ...room.config.timing,
         });
       }

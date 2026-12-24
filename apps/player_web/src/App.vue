@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
+import MatchBoard from './MatchBoard.vue'
 import { avatars, invitation, readSeat, requestId, timing } from './lobby'
 import { Realtime, ApiError } from './realtime'
 import type { Identity, Snapshot, Timing } from './lobby'
@@ -158,6 +159,28 @@ function join() {
 function resume() {
   return connection?.start(true)
 }
+watch(
+  () => lobby.value?.matchId,
+  () => {
+    confirming.value = false
+    window.scrollTo(0, 0)
+  },
+)
+watch(
+  () => lobby.value?.phaseId,
+  () => {
+    if (
+      lobby.value?.status === 'finished' ||
+      (lobby.value?.publicState as { speakerId?: string })?.speakerId === seat.value?.playerId ||
+      lobby.value?.phase === 'vote' ||
+      lobby.value?.phase === 'runoff'
+    )
+      window.scrollTo(0, 0)
+  },
+)
+function play(type: string, params: Record<string, unknown>) {
+  connection?.play(type, params)
+}
 function ready() {
   if (me.value) connection?.ready(!me.value.isReady)
 }
@@ -212,46 +235,71 @@ onUnmounted(() => {
   <header><img src="/src/dice.svg" width="32" height="32" alt="" />同桌 <span>玩家端</span></header>
   <div v-if="note" role="status" class="notice">{{ note }}</div>
   <template v-if="seat">
-    <section class="hero">
-      <small
-        >房间 {{ seat.roomCode }} · {{ connected ? '已连接' : note ? '恢复中' : '连接中' }}</small
-      >
-      <h1>等待大厅</h1>
-      <p v-if="lobby">
-        {{ lobby.players.filter((p) => p.isReady && p.connectionStatus === 'connected').length }}
-        人已准备 · {{ lobby.isLocked ? '房间已锁定' : '开放加入' }}
-      </p>
-    </section>
-    <section v-if="lobby" class="panel">
-      <p v-if="!connected" class="hint">
-        请保留此标签页，联网后会自动恢复原席位。以下为断线前的名单。
-      </p>
-      <div class="row">
-        <h2>本桌玩家</h2>
-        <strong>{{ lobby.players.length }} / {{ lobby.maxPlayers }}</strong>
-      </div>
-      <ul>
-        <li v-for="p in lobby.players" :key="p.playerId">
-          <span class="avatar">{{ avatars[p.avatarId] }}</span>
-          <div class="name">
-            {{ p.nickname }}<small v-if="p.playerId === seat.playerId"> 我</small>
-          </div>
-          <span :class="{ ready: p.isReady && p.connectionStatus === 'connected' }">{{
-            p.connectionStatus === 'disconnected' ? '离线' : p.isReady ? '已准备' : '未准备'
-          }}</span>
-        </li>
-      </ul>
-    </section>
-    <button v-if="connected" :disabled="pending || !me || busy" @click="ready">
-      {{ me?.isReady ? '取消准备' : '准备' }}
-    </button>
-    <button v-else-if="note" :disabled="busy" @click="resume">立即重试</button>
-    <p v-if="connected" class="hint">本版仅同步大厅状态，准备后不会自动开局。</p>
+    <template v-if="lobby?.matchId && lobby.gameId === 'undercover_original'">
+      <MatchBoard
+        :key="lobby.matchId"
+        :snapshot="lobby"
+        :me="seat.playerId"
+        :connected="connected"
+        :pending="pending || busy"
+        @play="play"
+      />
+      <button v-if="!connected && note" :disabled="busy" @click="resume">立即重试</button>
+    </template>
+    <template v-else>
+      <section class="hero">
+        <small
+          >房间 {{ seat.roomCode }} · {{ connected ? '已连接' : note ? '恢复中' : '连接中' }}</small
+        >
+        <h1>等待大厅</h1>
+        <p v-if="lobby">
+          {{ lobby.players.filter((p) => p.isReady && p.connectionStatus === 'connected').length }}
+          人已准备 · {{ lobby.isLocked ? '房间已锁定' : '开放加入' }}
+        </p>
+      </section>
+      <section v-if="lobby" class="panel">
+        <p v-if="!connected" class="hint">
+          请保留此标签页，联网后会自动恢复原席位。以下为断线前的名单。
+        </p>
+        <div class="row">
+          <h2>本桌玩家</h2>
+          <strong>{{ lobby.players.length }} / {{ lobby.maxPlayers }}</strong>
+        </div>
+        <ul>
+          <li v-for="p in lobby.players" :key="p.playerId">
+            <span class="avatar">{{ avatars[p.avatarId] }}</span>
+            <div class="name">
+              {{ p.nickname }}<small v-if="p.playerId === seat.playerId"> 我</small>
+            </div>
+            <span :class="{ ready: p.isReady && p.connectionStatus === 'connected' }">{{
+              p.connectionStatus === 'disconnected' ? '离线' : p.isReady ? '已准备' : '未准备'
+            }}</span>
+          </li>
+        </ul>
+      </section>
+      <button v-if="connected" :disabled="pending || !me || busy" @click="ready">
+        {{ me?.isReady ? '取消准备' : '准备' }}
+      </button>
+      <button v-else-if="note" :disabled="busy" @click="resume">立即重试</button>
+      <details v-if="connected" class="panel">
+        <summary>词间暗号 · 3 至 10 人 · 查看玩法</summary>
+        <p>全员准备后由房主开局。只有一名卧底，拿到的词与大家不同。</p>
+        <p>每人用 45 秒公开描述自己的词，别直接说出暗号。超时跳过。</p>
+        <p>30 秒内匿名投票，超时算弃票。最高票出局，平票加投一次，再平或全弃票则平局。</p>
+        <p>找出卧底，普通方获胜。卧底坚持到只剩一名普通玩家就获胜。</p>
+      </details>
+    </template>
     <button v-if="!confirming" class="plain" :disabled="busy" @click="confirming = true">
       离开房间
     </button>
     <div v-else class="panel">
-      <p>离开后将释放席位，原会话失效。</p>
+      <p>
+        {{
+          lobby?.matchId && lobby.status !== 'finished'
+            ? '离开后将永久出局，无法再恢复本局席位。'
+            : '离开后将释放席位，原会话失效。'
+        }}
+      </p>
       <div class="row">
         <button class="plain" @click="confirming = false">取消</button>
         <button class="danger" :disabled="busy" @click="leave">确认离开</button>

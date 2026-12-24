@@ -2,6 +2,8 @@
 
 让 3 至 10 人通过两种房主模式完成原创卧底游戏，在真机上验证词语隔离、投票和胜负。
 
+2026-12-24 负责人确认 [ADR 003](../adr/003-games.md) 的本阶段规则。当前版本 0.5.0 已接入「词间暗号」，两种房主模式待真机验收。[实现说明](../adr/009-undercover.md) · [实测记录](../reports/phase-05/TEST_REPORT.md)
+
 ## 开始前
 
 按 [执行流程](../AGENT_START_PROMPT.md) 检查仓库、前置结论和待决事项，列出计划、风险及测试。专题参见 [卧底规则](../GAME_RULES/UNDERCOVER.md) · [插件契约](../GAME_PLUGIN_SPEC.md)。

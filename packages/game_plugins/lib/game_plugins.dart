@@ -3,6 +3,8 @@ library;
 
 import 'package:game_core/game_core.dart';
 
+export 'src/undercover.dart' show Undercover;
+
 final class RegisteredGame {
   const RegisteredGame._(this.plugin);
   final GamePlugin<Object> plugin;

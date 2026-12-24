@@ -1,0 +1,68 @@
+2026-12-24  main 449ca1e + 工作区变更  0.5.0+6
+本机运行摘要，命令均成功退出（0）。已省略路径与临时测试环境信息。
+
+./tool/build.sh all
+✔ display uses server time, counts to zero and freezes when paused (0.686834ms)
+✔ private controls are withheld outside a connected turn (0.115292ms)
+ℹ tests 36
+ℹ pass 36
+ℹ fail 0
+ℹ skipped 0
+Offline player assets: cards-CVf5dRGw.svg, dice-BYt4tJEd.svg, index-BfG2uzo-.js, index-DHGu_ZCO.css, index.html
+Formatted 38 files (0 changed) in 0.07 seconds.
+No issues found! (ran in 2.5s)
+00:00 +20: All tests passed!
+Ran 2 tests in 0.002s
+OK
+00:02 +47: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (51.6MB)
+app-release.apk: 5 embedded files match dist byte for byte
+✓ Built build/ios/iphoneos/Runner.app (17.0MB)
+Runner.app: 5 embedded files match dist byte for byte
+
+dart test -r expanded test/undercover_test.dart
+00:00 +0: registry, valid themes, controlled draws and all seat counts in both modes
+00:00 +1: turn order, Unicode code points, exact payload, and deadline skip
+00:00 +2: secret ballots cannot be revised or cast on self, a second tie draws
+00:00 +3: vote timeout abstains, partial votes resolve and a runoff can eliminate
+00:00 +4: eliminated players only observe, next round votes and clues start empty
+00:00 +5: departures preserve other turns, invalidate unfinished votes, and decide victory
+00:00 +6: departing speakers advance the clock and the last one starts the vote
+00:00 +7: ten seats progress to parity, eliminated observers can leave during voting
+00:00 +8: host abort never reveals the deal, paused or playing
+00:00 +9: All tests passed!
+
+apps/host_app  flutter test --no-pub -r expanded -j 1 test/undercover_view_test.dart test/undercover_server_test.dart
+00:00 +0: test/undercover_view_test.dart: a card is hidden until tapped and redacted on pause or background
+00:00 +1: test/undercover_server_test.dart: two hours offline restores the same deal or the latest result
+00:00 +2: test/undercover_server_test.dart: player host runs 10 seats through the production registry and WebSocket
+00:00 +3: test/undercover_server_test.dart: spectator host runs 10 seats through the production registry and WebSocket
+00:01 +4: All tests passed!
+
+Chrome 158.0.8127.108  Playwright + 临时 Flutter 测试服务（回环网络）
+3 个独立浏览器会话
+PASS deal, masking, storage, pause, reload
+PASS plain text, vote, runoff, draw
+PASS replay, abort, narrow layout. external=0 errors=0
+00:05 +1: All tests passed!
+5 个独立浏览器会话
+PASS 5 seats, submitted vote restored, eliminated observer restored
+PASS 2 rounds, 2 tallies, civilian win. external=0 errors=0
+00:04 +1: All tests passed!
+词库静态检查，48 对，48 对唯一，0 对两侧相同，0 对在随包网页中检出完整词对。
+
+独立副本，PATH 不含 node 与 pnpm，未创建 node_modules、dist
+flutter pub get --enforce-lockfile
+flutter test --no-pub -r expanded test/game_room_test.dart test/lobby_server_test.dart test/asset_web_host_test.dart
+00:02 +29: test/lobby_server_test.dart: HTTP recovery and WS authentication keep the same seat after two hours offline
+00:02 +30: All tests passed!
+
+flutter test --no-pub integration_test/undercover_test.dart -d <simulator> -r expanded
+iPhone 18 Pro  iOS 27.0 模拟器
+Xcode build done.                                           69.3s
+00:00 +0: three seats finish and reset in each host mode
+00:13 +1: All tests passed!
+Medium Phone  Android API 37.0 模拟器
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+00:00 +0: three seats finish and reset in each host mode
+00:15 +1: All tests passed!

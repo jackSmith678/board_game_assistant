@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:game_models/game_models.dart';
+import 'package:game_plugins/game_plugins.dart';
 import 'package:game_common/game_common.dart';
 
 import '../domain/room_coordinator.dart';
@@ -69,6 +70,7 @@ class HostController extends ChangeNotifier {
         RoomCoordinator(
           mode: mode,
           capacity: capacity,
+          game: GameRegistry().register(const Undercover()),
           invitation: key,
           pin: pin,
         ),

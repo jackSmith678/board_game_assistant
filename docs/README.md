@@ -4,6 +4,8 @@
 
 ## 当前阶段与历史验证
 
+阶段 05 已实现「词间暗号」，等待两种房主模式的真机验收。[玩法](GAME_RULES/UNDERCOVER.md) · [设计与素材](adr/009-undercover.md) · [阶段报告](reports/phase-05/PHASE_REPORT.md) · [测试与真机清单](reports/phase-05/TEST_REPORT.md)
+
 阶段 04 先实现通用引擎。测试插件只用于自动化验证，数字竞猜暂缓。[设计决策](adr/008-game-engine.md) · [阶段报告](reports/phase-04/PHASE_REPORT.md) · [测试和证据](reports/phase-04/TEST_REPORT.md)
 
 阶段 03 支持 6 位手动凭证和原席位自动恢复。[构建与运行](../README.md) · [协议与时序设置](adr/007-realtime.md) · [阶段报告](reports/phase-03/PHASE_REPORT.md) · [真机验收](reports/phase-03/TEST_REPORT.md)

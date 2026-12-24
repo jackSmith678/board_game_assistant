@@ -2,9 +2,9 @@
 
 房主用 Android 或 iPhone 提供页面和游戏服务，玩家用浏览器加入。运行时无需互联网、账号或额外安装玩家应用。
 
-**阶段 04 已接入通用游戏引擎，数字竞猜暂缓。** 当前安装包仍提供大厅、6 位数字凭证和断线自动恢复。 房主请运行 [apps/host_app](apps/host_app/)。玩家用手机浏览器访问房主提供的页面，无需运行 [apps/player_web](apps/player_web/)。[poc](poc/README.md) 仅保留阶段 00 的原型。当前版本可准备、取消、锁房、移除和关闭房间，尚未开放游戏。
+**0.5.0 已开放「词间暗号」**，支持 3 至 10 人。房主运行 [apps/host_app](apps/host_app/)，玩家用手机浏览器加入，无需运行 [apps/player_web](apps/player_web/)。[poc](poc/README.md) 仅保留阶段 00 的原型。数字竞猜按负责人决定暂缓。
 
-[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [引擎报告](docs/reports/phase-04/PHASE_REPORT.md) · [引擎测试](docs/reports/phase-04/TEST_REPORT.md) · [大厅真机验收](docs/reports/phase-03/TEST_REPORT.md)
+[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [游戏规则](docs/GAME_RULES/UNDERCOVER.md) · [阶段报告](docs/reports/phase-05/PHASE_REPORT.md) · [对局真机验收](docs/reports/phase-05/TEST_REPORT.md) · [大厅真机验收](docs/reports/phase-03/TEST_REPORT.md)
 
 ## 快速运行
 
@@ -21,14 +21,16 @@ flutter run --dart-define=APP_ENV=development
 
 多台设备可用 `-d 设备ID` 指定目标。启动“同桌”后，首页应显示“玩家页面已就绪”。“检查玩家页面”可以离线检查内置文件。点击“创建房间”后才会打开局域网服务。
 
-### 两位玩家加入
+### 创建房间并加入
 
-1. 让房主和两位玩家连上同一个可互访的可信 Wi-Fi 或个人热点。房主保持在前台，iPhone 可先点“检查本地网络权限”，允许本地网络访问。
-2. 房主选择“参与游戏”并设置至少 3 席，或选择“仅主持”并设置至少 2 席。点“创建房间”。如有多个地址，请选择与玩家处于同一网络的地址。
+1. 让房主和所有玩家连上同一个可互访的可信 Wi-Fi 或个人热点。房主保持在前台，iPhone 可先点“检查本地网络权限”，允许本地网络访问。
+2. 设置至少 3 席。选“参与游戏”时房主占一席，还需至少两位浏览器玩家。选“仅主持”时需至少三位浏览器玩家。点“创建房间”。如有多个地址，请选择与玩家处于同一网络的地址。
 3. 玩家 A 扫码，用系统浏览器打开。玩家 B 在浏览器中输入二维码下方的完整地址，含 `http://` 和实际端口，再输入二维码下方醒目标出的 **6 位数字凭证**，保留开头的 0。也可粘贴本站邀请链接。房间号同为 6 位，仅供核对。
-4. 两人分别选头像、输入不同昵称并加入。确认席位后，尝试准备和取消准备。房主切换身份会重置全员准备状态。锁房限制新加入，已入座玩家即使在锁房后也可以在原标签页恢复。
-5. 玩家 B 关闭 Wi-Fi 和移动数据，玩家 A 修改准备状态。B 锁屏或离线满 2 小时后，连回原网络并打开原标签页，应自动回到原席位并看到最新状态。刷新同一标签页也应保留身份。
-6. 房主关闭房间后，在线玩家收到提示，原链接和会话失效。重新建房需使用新邀请。测试时请遮挡二维码和凭证，HTTP 与 WebSocket 流量没有加密。
+4. 玩家分别选头像、输入不同昵称并加入。确认席位后，尝试准备和取消准备。房主切换身份会重置全员准备状态。锁房限制新加入，已入座玩家即使在锁房后也可以在原标签页恢复。
+5. 房主在名单下方选择词库。所有玩家在线且点“准备”后，房主点“开始游戏”。参与游戏的房主也要准备。
+6. 点“查看我的暗号”，按座次提交公开线索。每人 45 秒，超时跳过。匿名投票 30 秒，可弃票。平票只加投一次，再平或全弃票则平局。结算后房主点“返回大厅”，全员重新准备可再开局。
+7. 玩家离线期间仍会计时。只要房主服务持续运行，已连接过的玩家锁屏或离线 2 小时后，连回原网络并打开原标签页，可恢复原席位并看到最新局面。想保留当前回合请先由房主暂停。主动离开按永久退出处理。
+8. 房主关闭房间后，在线玩家收到提示，原链接和会话失效。重新建房需使用新邀请。测试时请遮挡二维码和凭证，HTTP 与 WebSocket 流量没有加密。
 
 仅调试静态页面时，在仓库根目录运行以下命令，打开 [本机预览](http://127.0.0.1:4173/)。预览不提供房间接口。按 Ctrl+C 停止。
 
@@ -36,14 +38,14 @@ flutter run --dart-define=APP_ENV=development
 python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/host_app/assets/player_web
 ```
 
-## 验证通用引擎
+## 验证引擎与对局
 
-安装包中没有启用可玩的插件。使用以下命令在本地验证开局、按身份分发视图、暂停、超时、结算与再开局。测试插件只存在于测试目录，WebSocket 测试通过本机连接两个玩家。无需安装 Node.js。
+在仓库根目录执行以下命令，验证引擎、正式插件、房主界面和两种模式的 10 人 WebSocket 对局。无需安装 Node.js。
 
 ```sh
 (cd apps/host_app && flutter pub get)
-dart test test/game_core_test.dart
-(cd apps/host_app && flutter test test/game_room_test.dart test/lobby_server_test.dart)
+dart test test/game_core_test.dart test/undercover_test.dart
+(cd apps/host_app && flutter test test/game_room_test.dart test/lobby_server_test.dart test/undercover_server_test.dart test/undercover_view_test.dart)
 ```
 
 ## 构建与测试
@@ -62,7 +64,7 @@ dart test test/game_core_test.dart
 
 Android 测试包使用调试密钥，不能作为商店发布包。iPhone 真机需先在 `apps/host_app` 执行 `flutter pub get`，用 Xcode 打开 `apps/host_app/ios/Runner.xcworkspace`，选 Runner 应用目标，在 Signing & Capabilities 选择自己的 Team。若应用标识冲突，改为自己的唯一标识。连接并信任设备后，在 `apps/host_app` 执行 `flutter run --release -d 设备ID`。不要提交个人签名配置。
 
-以下命令用于单独复测。最后两条在指定设备安装集成测试应用，体验普通应用时重新运行 `flutter run`。
+以下命令用于单独复测。最后三条在指定设备安装集成测试应用，体验普通应用时重新运行 `flutter run`。
 
 ```sh
 ./tool/build.sh prepare
@@ -75,6 +77,7 @@ python3 -B -m unittest discover -s tool -p 'test_*.py'
 cd apps/host_app
 flutter test --no-pub integration_test/bundle_test.dart -d 设备ID
 flutter test --no-pub integration_test/room_test.dart -d 设备ID
+flutter test --no-pub integration_test/undercover_test.dart -d 设备ID
 ```
 
 [GitHub Actions](.github/workflows/foundation.yml) 在 push、拉取请求及手动触发时运行 Android 与 iOS 两个任务。安装 Web 依赖前，两端先检查随仓库分发的页面，Android 还会直接构建调试包。随后从源码重建网页，核对锁文件、仓库中的网页副本和安装包内的资源。工作流不上传安装包或签名凭据。

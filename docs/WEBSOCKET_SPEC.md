@@ -64,7 +64,7 @@
   "requestId": null, "timestamp": 1800000000200,
   "roomId": "r1", "stateVersion": 9,
   "payload": {
-    "status": "waiting", "gameId": "number_guess",
+    "status": "waiting", "gameId": "undercover_original",
     "hostMode": "spectator", "maxPlayers": 6, "isLocked": false,
     "players": [
       {"playerId":"p3","nickname":"小林","avatarId":"leaf",
@@ -87,6 +87,10 @@
 开局后的完整快照含 `phase`、`gameVersion`、`contentVersion`、`deadline`、`remainingMs`、`departedIds` 和 `result`。截止时间使用 UTC 毫秒，暂停时改用剩余毫秒，无时限时两者均为空。`departedIds` 只包含已永久离开本局的公开席位 ID。结算时清除私密视图，仅返回可公开的结果。大厅不需要这些扩展字段。未启用插件时，原大厅的 `gameId` 只是兼容标识，不能据此推断已经开局。
 
 `game.action` 的操作者来自连接。参数顶层保留 `playerId`、`actorId`、`role`、`seatIndex`、`isHost`、`permissions`、`hostId`，客户端提交这些字段会收到 INVALID_REQUEST。合法目标可使用 `targetPlayerId`。准备和游戏动作共用同一会话的请求编号。恢复暂停后会换发阶段标识，迟到的旧阶段动作会被拒绝。
+
+## 「词间暗号」快照
+
+阶段 05 继续使用协议 v1。`game.action` 的 `actionType` 为 `describe`、`vote` 或 `abstain`，参数和状态字段见[规则](GAME_RULES/UNDERCOVER.md)。投票期间其他人提交只推进房间版本，同一投票阶段保留 `phaseId` 和截止时间。加投会换发新阶段标识。客户端用信封 `timestamp` 估计与房主的时钟差，仅供倒计时显示。`serverOffsetMs` 是浏览器本地计算值，不上行。
 
 ## 消息顺序与恢复
 
