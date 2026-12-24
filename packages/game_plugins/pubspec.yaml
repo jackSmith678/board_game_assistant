@@ -4,3 +4,5 @@ version: 0.1.0
 resolution: workspace
 environment:
   sdk: ^3.13.0
+dependencies:
+  game_core: ^0.1.0

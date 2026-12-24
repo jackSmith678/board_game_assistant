@@ -1,12 +1,14 @@
 name: host_app
 description: Offline board game host for Android and iOS.
 publish_to: none
-version: 0.3.1+4
+version: 0.4.0+5
 resolution: workspace
 environment:
   sdk: ^3.13.0
 
 dependencies:
+  game_core: ^0.1.0
+  game_plugins: ^0.1.0
   flutter:
     sdk: flutter
   game_common: ^0.1.0

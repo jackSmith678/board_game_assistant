@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
 import 'package:game_protocol/game_protocol.dart';
 import 'package:shelf/shelf.dart';
@@ -35,6 +36,23 @@ final class LobbyServer {
     _gateway.broadcast();
     onChanged();
   }
+
+  void _manage(void Function() command) {
+    try {
+      command();
+    } finally {
+      _publish();
+    }
+  }
+
+  void startGame({Fields options = const {}}) =>
+      _manage(() => room.startGame(options: options));
+  void pause() => _manage(room.pause);
+  void resume() => _manage(room.resume);
+  void finish() => _manage(room.finish);
+  void returnToLobby() => _manage(room.returnToLobby);
+  void hostPlay(String matchId, String phaseId, Play action) =>
+      _manage(() => room.hostPlay(matchId, phaseId, action));
 
   void lock(bool value) {
     room.lock(value);
@@ -76,7 +94,7 @@ final class LobbyServer {
         ..post('/api/reconnect', _api)
         ..all('/<path|.*>', _static);
       await _http.start(router.call, preferred: preferred);
-      room.open();
+      room.open(onTimedChange: _publish);
       _sent = room.version;
       _sweep = Timer.periodic(const Duration(seconds: 1), (_) {
         room.expire();
@@ -188,7 +206,7 @@ final class LobbyServer {
         room.session(key);
         return ok({
           'protocolVersion': protocolVersion,
-          'assetVersion': '0.3.1',
+          'assetVersion': '0.4.0',
           ...room.config.timing,
         });
       }

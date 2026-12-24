@@ -10,6 +10,8 @@ workspace:
   - packages/game_plugins
   - packages/game_protocol
 dev_dependencies:
+  game_core: ^0.1.0
+  game_plugins: ^0.1.0
   game_common: ^0.1.0
   game_protocol: ^0.1.0
   game_models: ^0.1.0

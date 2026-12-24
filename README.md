@@ -2,9 +2,9 @@
 
 房主用 Android 或 iPhone 提供页面和游戏服务，玩家用浏览器加入。运行时无需互联网、账号或额外安装玩家应用。
 
-**阶段 03 已支持 6 位数字凭证和断线自动恢复，待真机验收。** 房主请运行 [apps/host_app](apps/host_app/)。玩家用手机浏览器访问房主提供的页面，无需运行 [apps/player_web](apps/player_web/)。[poc](poc/README.md) 仅保留阶段 00 的原型。当前版本可准备、取消、锁房、移除和关闭房间，尚未开放游戏。
+**阶段 04 已接入通用游戏引擎，数字竞猜暂缓。** 当前安装包仍提供大厅、6 位数字凭证和断线自动恢复。 房主请运行 [apps/host_app](apps/host_app/)。玩家用手机浏览器访问房主提供的页面，无需运行 [apps/player_web](apps/player_web/)。[poc](poc/README.md) 仅保留阶段 00 的原型。当前版本可准备、取消、锁房、移除和关闭房间，尚未开放游戏。
 
-[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [阶段报告](docs/reports/phase-03/PHASE_REPORT.md) · [真机验收清单](docs/reports/phase-03/TEST_REPORT.md)
+[文档索引](docs/README.md) · [项目进度](docs/reports/PROGRESS.md) · [引擎报告](docs/reports/phase-04/PHASE_REPORT.md) · [引擎测试](docs/reports/phase-04/TEST_REPORT.md) · [大厅真机验收](docs/reports/phase-03/TEST_REPORT.md)
 
 ## 快速运行
 
@@ -34,6 +34,16 @@ flutter run --dart-define=APP_ENV=development
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/host_app/assets/player_web
+```
+
+## 验证通用引擎
+
+安装包中没有启用可玩的插件。使用以下命令在本地验证开局、按身份分发视图、暂停、超时、结算与再开局。测试插件只存在于测试目录，WebSocket 测试通过本机连接两个玩家。无需安装 Node.js。
+
+```sh
+(cd apps/host_app && flutter pub get)
+dart test test/game_core_test.dart
+(cd apps/host_app && flutter test test/game_room_test.dart test/lobby_server_test.dart)
 ```
 
 ## 构建与测试
@@ -75,7 +85,7 @@ flutter test --no-pub integration_test/room_test.dart -d 设备ID
 |---|---|
 | [apps/host_app](apps/host_app/) | Flutter 房主控制台、房间协调器、内置网页、HTTP 和 WebSocket 服务 |
 | [apps/player_web](apps/player_web/) | Vue 3、TypeScript、Vite 玩家页面。构建拒绝引用工程外的业务代码 |
-| [packages](packages/) | Dart 工作区。`game_common` 管理环境、错误与日志，`game_protocol` 声明协议版本与错误码，`game_models` 保存共享类型。`game_core` 与 `game_plugins` 预留引擎和注册表入口 |
+| [packages](packages/) | Dart 工作区。`game_common` 管理环境、错误与日志，`game_protocol` 声明协议版本与错误码，`game_models` 保存共享类型。`game_core` 定义纯 Dart 插件契约和对局协调器，`game_plugins` 按游戏 ID 和版本注册插件 |
 | [test](test/) · [tool](tool/) | 版本、模块边界、流水线与安装包核对 |
 | [poc](poc/) | 保留已验证的联机原型，单独维护依赖和安装标识 |
 

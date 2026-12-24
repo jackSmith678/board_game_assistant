@@ -85,6 +85,17 @@ void checkVersion(Json data) {
 
 bool isVersion(Object? v) => v is int && v >= 0 && v <= 9007199254740991;
 
+// A target may be named targetPlayerId. The actor only comes from the session.
+const _actorClaims = {
+  'playerId',
+  'actorId',
+  'role',
+  'seatIndex',
+  'isHost',
+  'permissions',
+  'hostId',
+};
+
 /// Decode the client side of the v1 envelope before dispatching to a bound peer.
 final class ClientMessage {
   ClientMessage._(this.type, this.roomId, this.payload);
@@ -113,6 +124,7 @@ final class ClientMessage {
       'game.action' =>
         p.length == 4 &&
             p['params'] is Json &&
+            !(p['params'] as Json).keys.any(_actorClaims.contains) &&
             [
               'matchId',
               'phaseId',
@@ -161,6 +173,9 @@ final class RoomError implements Exception {
     'DUPLICATE_REQUEST' => (409, '已处理该加入请求，请恢复原会话或联系房主。'),
     'NICKNAME_TAKEN' => (422, '昵称已被使用，请换一个。'),
     'HANDSHAKE_TIMEOUT' => (408, '握手超时，请重新连接。'),
+    'INVALID_PHASE' => (409, '回合已经变化，请按最新提示操作。'),
+    'NOT_YOUR_TURN' => (409, '还没轮到你。'),
+    'INVALID_ACTION' => (422, '操作无效，请检查输入和当前可选范围。'),
     'STALE_MATCH' => (409, '对局已结束或尚未开始。'),
     'UNSUPPORTED_PROTOCOL' => (400, '版本不匹配，请刷新页面。'),
     'MESSAGE_TOO_LARGE' => (413, '请求过大。'),

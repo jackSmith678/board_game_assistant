@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
+import 'package:game_plugins/game_plugins.dart';
 import 'package:game_protocol/game_protocol.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
@@ -28,12 +30,24 @@ bool _same(List<int> a, List<int> b) {
   return mismatch == 0;
 }
 
+// Key order and transport timestamps do not affect retry identity. Keep
+// only a fixed-size fingerprint, never a second copy of private action data.
+Object? _canonical(Object? value) {
+  if (value is Json) {
+    final keys = value.keys.toList()..sort();
+    return {for (final k in keys) k: _canonical(value[k])};
+  }
+  if (value is List) return value.map(_canonical).toList();
+  if (value is num && !value.isFinite) throw invalid;
+  return value;
+}
+
 final class PlayerSession {
   PlayerSession._(this.playerId, this._hash, this._expires);
   final String playerId;
   final List<int> _hash;
   int? _expires;
-  final _requests = <String, ({bool ready, int version})>{};
+  final _requests = <String, ({String key, int version, RoomError? error})>{};
 }
 
 /// All validations and mutations are synchronous. Network I/O happens only
@@ -46,9 +60,13 @@ final class RoomCoordinator {
     required String pin,
     this.config = const RealtimeConfig(),
     int Function()? clock,
-  }) : _invite = _digest(invitation),
+    Random? gameRandom,
+    RegisteredGame? game,
+  }) : _plugin = game?.plugin,
+       _invite = _digest(invitation),
        code = sixDigits(except: pin),
        _pin = _digest(pin),
+       _gameRandom = gameRandom ?? Random.secure(),
        _clock = clock ?? _now {
     config.validate();
     if (capacity < 2 ||
@@ -59,6 +77,20 @@ final class RoomCoordinator {
     }
   }
   final int Function() _clock;
+  final Random _gameRandom;
+  final GamePlugin<Object>? _plugin;
+  GameCoordinator? _game;
+  void Function()? _onTimedChange;
+  final _departed = <String>{};
+  // Retain the v1 lobby identifier for existing clients. No plugin is enabled by default.
+  String get gameId => _plugin?.metadata.id ?? 'number_guess';
+  bool get canStart =>
+      _status == RoomStatus.waiting &&
+      _plugin != null &&
+      _plugin.metadata.modes.contains(mode) &&
+      _seats.length >= _plugin.metadata.min &&
+      _seats.length <= _plugin.metadata.max &&
+      _seats.values.every((s) => s.connected && s.isReady);
   final int capacity;
   final id = secureId();
   final String code;
@@ -95,9 +127,10 @@ final class RoomCoordinator {
     if (roomId != id) throw const RoomError('ROOM_NOT_FOUND');
   }
 
-  void open() {
+  void open({void Function()? onTimedChange}) {
     _live();
     if (_status != RoomStatus.creating) throw const RoomError('INVALID_STATE');
+    _onTimedChange = onTimedChange;
     if (_mode == HostMode.player) _addHost();
     _status = RoomStatus.waiting;
     _version = 1;
@@ -221,24 +254,44 @@ final class RoomCoordinator {
     _version++;
   }
 
-  int ready(PlayerSession s, String requestId, bool value) {
+  int _write(
+    PlayerSession s,
+    String requestId,
+    String type,
+    Json body,
+    void Function() apply,
+  ) {
     _active(s);
+    if (!_seats[s.playerId]!.connected) throw const RoomError('INVALID_STATE');
+    final key = sha256
+        .convert(utf8.encode(jsonEncode([type, _canonical(body)])))
+        .toString();
     final previous = s._requests[requestId];
     if (previous != null) {
-      if (previous.ready != value) throw const RoomError('REQUEST_ID_CONFLICT');
+      if (previous.key != key) throw const RoomError('REQUEST_ID_CONFLICT');
+      if (previous.error != null) throw previous.error!;
       return previous.version;
     }
-    _waiting();
     if (s._requests.length >= 8192) throw const RoomError('SERVER_BUSY');
-    final seat = _seats[s.playerId]!;
-    if (!seat.connected) throw const RoomError('INVALID_STATE');
-    if (seat.isReady != value) {
-      seat.isReady = value;
-      _version++;
+    try {
+      apply();
+    } on RoomError catch (e) {
+      s._requests[requestId] = (key: key, version: version, error: e);
+      rethrow;
     }
-    s._requests[requestId] = (ready: value, version: version);
+    s._requests[requestId] = (key: key, version: version, error: null);
     return version;
   }
+
+  int ready(PlayerSession s, String requestId, bool value) =>
+      _write(s, requestId, 'player.ready', {'isReady': value}, () {
+        _waiting();
+        final seat = _seats[s.playerId]!;
+        if (seat.isReady != value) {
+          seat.isReady = value;
+          _version++;
+        }
+      });
 
   void hostReady(bool ready) {
     _waiting();
@@ -284,30 +337,159 @@ final class RoomCoordinator {
     _version++;
   }
 
+  void startGame({Fields options = const {}}) {
+    _waiting();
+    if (!canStart) throw const RoomError('INVALID_STATE');
+    try {
+      _game = GameCoordinator(
+        plugin: _plugin!,
+        onValidated: prepare,
+        matchId: secureId(),
+        mode: mode,
+        options: options,
+        players: [
+          for (final s in players) (id: s.playerId, index: s.seatIndex),
+        ],
+        random: _gameRandom,
+        now: _clock(),
+        clock: _clock,
+        onDeadline: () {
+          expire();
+          _onTimedChange?.call();
+        },
+      );
+    } catch (e) {
+      if (_status == RoomStatus.preparing) {
+        _status = RoomStatus.waiting;
+        _version++;
+      }
+      if (e is RoomError) rethrow;
+      throw RoomError(e is GameError ? e.code : 'INTERNAL_ERROR');
+    }
+    _commitGame();
+  }
+
+  void _commitGame() {
+    final game = _game!;
+    _status = game.finished
+        ? RoomStatus.finished
+        : game.paused
+        ? RoomStatus.paused
+        : RoomStatus.playing;
+    _version++;
+  }
+
+  void _tick(int now) {
+    while (_game?.expire(now) ?? false) {
+      _commitGame();
+    }
+  }
+
+  void _transition(void Function(GameCoordinator, int) apply) {
+    _live();
+    final game = _game;
+    if (game == null) throw const RoomError('INVALID_STATE');
+    final now = _clock();
+    _tick(now);
+    try {
+      apply(game, now);
+    } on GameError catch (e) {
+      throw RoomError(e.code);
+    }
+    _commitGame();
+  }
+
+  void pause() => _transition((g, now) => g.pause(now));
+  void resume() {
+    expire();
+    _transition((g, now) => g.resume(now));
+  }
+
+  void finish() => _transition((g, now) => g.finish(now));
+
+  void _play(String playerId, String matchId, String phaseId, Play action) {
+    if (_game?.matchId != matchId) throw const RoomError('STALE_MATCH');
+    _transition((g, now) => g.play(playerId, phaseId, action, now));
+  }
+
+  int gameAction(PlayerSession s, String requestId, Json payload) =>
+      _write(s, requestId, 'game.action', payload, () {
+        _play(
+          s.playerId,
+          payload['matchId'],
+          payload['phaseId'],
+          Play(payload['actionType'], payload['params']),
+        );
+      });
+
+  void hostPlay(String matchId, String phaseId, Play action) {
+    final id = _hostPlayerId;
+    if (id == null) throw const RoomError('NOT_AUTHORIZED');
+    _play(id, matchId, phaseId, action);
+  }
+
+  void returnToLobby() {
+    if (_status != RoomStatus.finished) throw const RoomError('INVALID_STATE');
+    _game!.dispose();
+    _game = null;
+    _seats.removeWhere((id, _) => _departed.contains(id));
+    _departed.clear();
+    for (final s in _seats.values) {
+      s.isReady = false;
+    }
+    _status = RoomStatus.waiting;
+    _version++;
+  }
+
   void kick(String playerId) {
     _waiting();
-    if (_sessions.remove(playerId) == null) {
+    if (!_sessions.containsKey(playerId)) {
       throw const RoomError('PLAYER_NOT_FOUND');
     }
-    _seats.remove(playerId);
-    _version++;
+    _remove({playerId}, _clock());
   }
 
   void leave(PlayerSession s) {
     _active(s);
-    kick(s.playerId);
+    _remove({s.playerId}, _clock());
+  }
+
+  void _remove(Set<String> ids, int now) {
+    _tick(now);
+    for (final id in ids) {
+      _sessions.remove(id);
+      if (_game == null) {
+        _seats.remove(id);
+      } else {
+        _seats[id]!.connected = false;
+        _departed.add(id);
+      }
+    }
+    if (_game == null) {
+      _version++;
+    } else {
+      _game!.depart(ids, now);
+      _commitGame();
+    }
   }
 
   void expire() {
-    if (_status != RoomStatus.waiting) return;
+    if (_status == RoomStatus.closed) return;
     final now = _clock();
-    for (final s in _sessions.values.toList()) {
-      if (s._expires != null && s._expires! <= now) kick(s.playerId);
-    }
+    _tick(now);
+    final expired = {
+      for (final s in _sessions.values)
+        if (s._expires != null && s._expires! <= now) s.playerId,
+    };
+    if (expired.isNotEmpty) _remove(expired, now);
   }
 
   void close() {
     if (_status == RoomStatus.closed) return;
+    _game?.dispose();
+    _game = null;
+    _departed.clear();
+    _onTimedChange = null;
     _status = RoomStatus.closed;
     _invite = _pin = null;
     _joins.clear();
@@ -321,22 +503,34 @@ final class RoomCoordinator {
     'roomId': id,
     'roomCode': code,
     'status': status.name,
-    'gameId': 'number_guess',
+    'gameId': gameId,
     'playerCount': _seats.length,
     'maxPlayers': capacity,
     'isLocked': locked,
   };
-  Json snapshot() => {
+  Json snapshot([PlayerSession? session]) {
+    if (session != null) _active(session);
+    return _snapshot(session?.playerId, false);
+  }
+
+  Json hostSnapshot() => _snapshot(_hostPlayerId, true);
+
+  Json _snapshot(String? playerId, bool host) => {
     'status': status.name,
-    'gameId': 'number_guess',
+    'gameId': gameId,
     'hostMode': mode.name,
     'maxPlayers': capacity,
     'isLocked': locked,
     'players': players.map((s) => s.toJson()).toList(),
-    'matchId': null,
-    'phaseId': null,
-    'publicState': null,
-    'privateState': null,
-    'hostViewState': null,
+    if (_game != null) ...{
+      'departedIds': _departed.toList(),
+      ..._game!.project(playerId: playerId, host: host),
+    } else ...{
+      'matchId': null,
+      'phaseId': null,
+      'publicState': null,
+      'privateState': null,
+      'hostViewState': null,
+    },
   };
 }

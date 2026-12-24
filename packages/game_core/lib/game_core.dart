@@ -1,2 +1,5 @@
-/// Pure Dart boundary for game contracts. The engine belongs to phase 04.
+/// Pure Dart match contracts. The application owns authentication and room versions.
 library;
+
+export 'src/contracts.dart';
+export 'src/coordinator.dart';

@@ -152,4 +152,19 @@ void main() {
       expect(room.players, isEmpty);
     },
   );
+
+  test('the standard lobby stays usable with every seat ready and no registered game', () {
+    room.open();
+    for (final name in ['a', 'b']) {
+      final s = room.session(join(name)['sessionToken']);
+      room.connect(s);
+      room.ready(s, 'ready', true);
+    }
+    expect(room.canStart, isFalse);
+    final before = room.version;
+    expect(room.startGame, fails('INVALID_STATE'));
+    expect(room.version, before);
+    expect(room.snapshot()['matchId'], isNull);
+    expect(room.status, RoomStatus.waiting);
+  });
 }

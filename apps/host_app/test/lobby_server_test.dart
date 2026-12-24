@@ -2,12 +2,16 @@ import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
+import 'package:game_plugins/game_plugins.dart';
 import 'package:game_protocol/game_protocol.dart';
 import 'package:host_app/domain/room_coordinator.dart';
 import 'package:host_app/infrastructure/asset_web_host.dart';
 import 'package:host_app/infrastructure/lobby_server.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../test/support/secrets.dart';
 
 void main() {
   late String token, base, roomId;
@@ -17,6 +21,7 @@ void main() {
   Future<void> startServer(
     RealtimeConfig config, {
     int Function()? clock,
+    GamePlugin<Object>? plugin,
   }) async {
     token = secureId();
     final room = RoomCoordinator(
@@ -26,6 +31,7 @@ void main() {
       pin: '000042',
       config: config,
       clock: clock,
+      game: plugin == null ? null : GameRegistry().register(plugin),
     );
     roomId = room.id;
     final assets = AssetWebHost({
@@ -144,6 +150,82 @@ void main() {
     }
     return events;
   }
+
+  test('only the authenticated peer receives its secret, including sync and replacement', () async {
+    await server.stop();
+    client.close(force: true);
+    final rules = Secrets();
+    await startServer(const RealtimeConfig(), plugin: rules);
+    final a = await join('a'), b = await join('b');
+    final sa = await hello(a['sessionToken']);
+    final wa = sockets.last;
+    final sb = await hello(b['sessionToken']);
+    final wb = sockets.last;
+    await next(sa, 'room.snapshot');
+    for (final pair in [(wa, sa), (wb, sb)]) {
+      pair.$1.add(jsonEncode(msg('player.ready', {'isReady': true})));
+      await next(pair.$2, 'room.action_result');
+      await next(sa, 'room.snapshot');
+      await next(sb, 'room.snapshot');
+    }
+    server.startGame();
+    final first = (await next(sa, 'room.snapshot'))['payload'] as Json;
+    final other = (await next(sb, 'room.snapshot'))['payload'] as Json;
+    expect(first['hostViewState'], isNull);
+    expect(first['privateState'], {'secret': 'only-${a['playerId']}'});
+    expect(other['privateState'], {'secret': 'only-${b['playerId']}'});
+    expect(jsonEncode(other), isNot(contains('only-${a['playerId']}')));
+    expect(server.room.hostSnapshot()['privateState'], isNull);
+    expect(server.room.hostSnapshot()['hostViewState'], {'count': 0});
+    expect(jsonEncode(await api('room', key: token)), isNot(contains('only-')));
+    final replaced = await hello(a['sessionToken']);
+    await next(sa, 'session.ended');
+    final current = sockets.last;
+    current.add(jsonEncode(msg('room.sync', {'lastStateVersion': 0})));
+    expect((await next(replaced, 'room.snapshot'))['payload'], first);
+    final play = msg('game.action', {
+      'matchId': first['matchId'],
+      'phaseId': first['phaseId'],
+      'actionType': 'reveal',
+      'params': {},
+    }, id: 'play');
+    final version = server.room.version;
+    for (final claim in ['playerId', 'role', 'seatIndex', 'isHost']) {
+      current.add(
+        jsonEncode({
+          ...play,
+          'requestId': 'forged-$claim',
+          'payload': {
+            ...play['payload'],
+            'params': {claim: b['playerId']},
+          },
+        }),
+      );
+      expect(
+        (await next(replaced, 'session.error'))['payload']['errorCode'],
+        'INVALID_REQUEST',
+      );
+      expect(server.room.version, version);
+    }
+    current.add(jsonEncode(play));
+    final ack = await next(replaced, 'game.action_result');
+    final end = await next(replaced, 'room.snapshot');
+    expect(end['payload']['privateState'], isNull);
+    expect(end['payload']['result'], {'settlement': 1});
+    expect(end['stateVersion'], ack['stateVersion']);
+    current.add(jsonEncode(play));
+    expect(
+      (await next(replaced, 'game.action_result'))['stateVersion'],
+      ack['stateVersion'],
+    );
+    expect(rules.results, 1);
+    server.returnToLobby();
+    expect(
+      (await next(replaced, 'room.snapshot'))['payload']['matchId'],
+      isNull,
+    );
+    expect(server.room.players.every((p) => !p.isReady), isTrue);
+  });
 
   test('concurrent requests for the final seat commit exactly once', () async {
     await join('a');

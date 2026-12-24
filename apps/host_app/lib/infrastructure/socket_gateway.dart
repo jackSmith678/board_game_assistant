@@ -142,15 +142,14 @@ final class SocketGateway {
         _snapshot(peer);
         return;
       }
-      // No engine is active in a waiting lobby. Never execute a delayed game action.
-      if (type == 'game.action') {
-        throw const RoomError('STALE_MATCH');
-      }
-      if (type != 'player.ready') throw invalid;
-      final version = room.ready(session, id, payload['isReady']);
+      if (type != 'game.action' && type != 'player.ready') throw invalid;
+      final game = type == 'game.action';
+      final version = game
+          ? room.gameAction(session, id, payload)
+          : room.ready(session, id, payload['isReady']);
       _emit(
         peer,
-        'room.action_result',
+        game ? 'game.action_result' : 'room.action_result',
         {'applied': true, 'stateVersion': version},
         id: id,
         version: version,
@@ -158,6 +157,7 @@ final class SocketGateway {
       changed();
     } on RoomError catch (e) {
       _error(peer, id, e);
+      changed(); // A deadline can elapse immediately before a rejected action.
     } on FormatException {
       _error(peer, id, invalid);
     } catch (_) {
@@ -175,7 +175,8 @@ final class SocketGateway {
     }
   }
 
-  void _snapshot(_Peer peer) => _emit(peer, 'room.snapshot', room.snapshot());
+  void _snapshot(_Peer peer) =>
+      _emit(peer, 'room.snapshot', room.snapshot(peer.session!));
   void broadcast() {
     for (final peer in _bound.values.toList()) {
       _snapshot(peer);

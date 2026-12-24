@@ -1,0 +1,94 @@
+2026-12-24  main d097ed6 + 工作区变更  0.4.0+5
+本地执行日志节选，已移除机器路径。以下各组退出码均为 0。
+
+./tool/build.sh all
+✔ game actions bind to the live phase, wait for ack and stop across pause and rematch (0.177792ms)
+✔ game secrets are redacted while hidden or offline and refreshed on return (0.105666ms)
+✔ a playing snapshot needs real match and phase ids, with safe optional timing (0.095125ms)
+ℹ tests 34
+ℹ pass 34
+ℹ fail 0
+ℹ skipped 0
+Offline player assets: dice-BYt4tJEd.svg, index-BYSe-FiT.css, index-eRgubfVu.js, index.html
+Formatted 31 files (0 changed) in 0.05 seconds.
+No issues found! (ran in 1.8s)
+00:00 +11: All tests passed!
+Ran 2 tests in 0.002s
+OK
+00:02 +43: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (50.6MB)
+app-release.apk: 4 embedded files match dist byte for byte
+✓ Built build/ios/iphoneos/Runner.app (16.6MB)
+Runner.app: 4 embedded files match dist byte for byte
+
+dart test --concurrency=1 -r expanded test/game_core_test.dart
+00:00 +0: loading test/game_core_test.dart
+00:00 +0: duplicate, incompatible, invalid defaults and absent local assets cannot register
+00:00 +1: bound projections isolate secrets and revoke them at a single settlement
+00:00 +2: disposed matches cannot project credentials or answer delayed reads
+00:00 +3: seat ordering, uniqueness, range and every pause offset preserve the original budget
+00:00 +4: All tests passed!
+
+cd apps/host_app
+flutter test --no-pub --concurrency=1 -r expanded test/game_room_test.dart test/lobby_server_test.dart test/lobby_test.dart
+00:00 +0: loading apps/host_app/test/game_room_test.dart
+00:00 +0: apps/host_app/test/game_room_test.dart: reject invalid options before preparing, and recover from a failed initialization
+00:00 +1: apps/host_app/test/game_room_test.dart: frozen seats, one commit per move, dedup across phases and stale rematch actions
+00:00 +2: apps/host_app/test/game_room_test.dart: only the participating host gets a player projection and player action
+00:00 +3: apps/host_app/test/game_room_test.dart: deadline equality beats a player, delayed wake catches up without adding time
+00:00 +4: apps/host_app/test/game_room_test.dart: pause retains time while offline seats survive two hours and leave is irreversible
+00:00 +5: apps/host_app/test/game_room_test.dart: disconnect alone does not leave, simultaneous expiry is one internal event on resume
+00:00 +6: apps/host_app/test/game_room_test.dart: real coordinator timer publishes once, pause and close cancel stale callbacks
+00:00 +7: apps/host_app/test/game_room_test.dart: rejected actions keep their original decision after a pause, without advancing the room
+00:00 +8: apps/host_app/test/game_room_test.dart: a rejected resume keeps the phase, remaining time and pending departures
+00:00 +9: loading apps/host_app/test/lobby_server_test.dart
+00:01 +9: apps/host_app/test/lobby_server_test.dart: only the authenticated peer receives its secret, including sync and replacement
+00:01 +10: apps/host_app/test/lobby_server_test.dart: concurrent requests for the final seat commit exactly once
+00:01 +11: apps/host_app/test/lobby_server_test.dart: summary accepts valid sessions and reports invalid invitations
+00:01 +12: apps/host_app/test/lobby_server_test.dart: summary, authenticated join, duplicate, capacity and explicit leave
+00:01 +13: apps/host_app/test/lobby_server_test.dart: two clients receive same ready and cancel snapshots, reject spoof and revoke on kick and close
+00:01 +14: apps/host_app/test/lobby_server_test.dart: locked lobby allows replacement, stale socket cannot mark replacement offline
+00:01 +15: apps/host_app/test/lobby_server_test.dart: unauthenticated socket can never send ready
+00:01 +16: apps/host_app/test/lobby_server_test.dart: replacing a connection keeps the session action limit
+00:01 +17: apps/host_app/test/lobby_server_test.dart: PIN works for summary and join but never for session recovery
+00:02 +18: apps/host_app/test/lobby_server_test.dart: wrong PIN budget spans summary and join, without blocking QR or sessions
+00:02 +19: apps/host_app/test/lobby_server_test.dart: unbound connection times out and a silent peer is marked offline
+00:03 +20: apps/host_app/test/lobby_server_test.dart: heartbeat and sync keep version, duplicate after reconnect returns original commit
+00:03 +21: apps/host_app/test/lobby_server_test.dart: invalid envelopes, wrong versions, and oversize messages fail safely
+00:03 +22: apps/host_app/test/lobby_server_test.dart: unsupported handshake version rejected before binding
+00:03 +23: apps/host_app/test/lobby_server_test.dart: HTTP recovery and WS authentication keep the same seat after two hours offline
+00:03 +24: loading apps/host_app/test/lobby_test.dart
+00:04 +24: apps/host_app/test/lobby_test.dart: creating only enters waiting after successful start and closes permanently
+00:04 +25: apps/host_app/test/lobby_test.dart: normalizes, rejects unsafe names and invalid avatars, reserves last free seat
+00:04 +26: apps/host_app/test/lobby_test.dart: host has a seat only as player, switching resets ready and preparing freezes the list
+00:04 +27: apps/host_app/test/lobby_test.dart: lock rejects new joins, preserves session, secret-free snapshot and idempotent writes
+00:04 +28: apps/host_app/test/lobby_test.dart: only seats with a previous handshake get the long recovery window
+00:04 +29: apps/host_app/test/lobby_test.dart: each disconnect gets a new window, validation alone does not renew it
+00:04 +30: apps/host_app/test/lobby_test.dart: the standard lobby stays usable with every seat ready and no registered game
+00:04 +31: All tests passed!
+
+独立工作区，PATH 中没有 node 和 pnpm，无 node_modules、dist
+flutter pub get --enforce-lockfile
+flutter test --no-pub -r expanded test/game_room_test.dart test/lobby_server_test.dart test/asset_web_host_test.dart
+00:01 +30: All tests passed!
+
+ios 模拟器
+flutter test --no-pub integration_test/room_test.dart -d <模拟器> -r expanded
+00:00 +0: loading apps/host_app/integration_test/room_test.dart
+Running Xcode build...
+Xcode build done.                                           28.0s
+00:00 +0: host creates, locks, changes mode, closes and reopens a fresh lobby
+00:06 +1: (tearDownAll)
+00:07 +1: All tests passed!
+
+android 模拟器
+flutter test --no-pub integration_test/room_test.dart -d <模拟器> -r expanded
+00:00 +0: loading apps/host_app/integration_test/room_test.dart
+Running Gradle task 'assembleDebug'...
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Running Gradle task 'assembleDebug'...                             22.4s
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+Installing build/app/outputs/flutter-apk/app-debug.apk...          305ms
+00:00 +0: host creates, locks, changes mode, closes and reopens a fresh lobby
+00:10 +1: (tearDownAll)
+00:10 +1: All tests passed!

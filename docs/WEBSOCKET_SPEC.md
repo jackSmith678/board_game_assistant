@@ -82,9 +82,15 @@
 
 锁屏或离线满 2 小时后，已入座玩家仍可恢复原身份。服务端默认留出额外 5 分钟用于重新联网。原页面重新可见且心跳已超时时，立即发起恢复。恢复请求和握手均可携带原版本。服务端发送完整快照，不依赖客户端补发旧动作。独立视图或心跳表明房间版本领先时，玩家端只发出一条等待中的 room.sync。以完整快照为准，拒收主持视图和跨局补充。各类型样例见 [共享测试数据](../test/fixtures/realtime.json)。
 
+## 通用引擎与权限
+
+开局后的完整快照含 `phase`、`gameVersion`、`contentVersion`、`deadline`、`remainingMs`、`departedIds` 和 `result`。截止时间使用 UTC 毫秒，暂停时改用剩余毫秒，无时限时两者均为空。`departedIds` 只包含已永久离开本局的公开席位 ID。结算时清除私密视图，仅返回可公开的结果。大厅不需要这些扩展字段。未启用插件时，原大厅的 `gameId` 只是兼容标识，不能据此推断已经开局。
+
+`game.action` 的操作者来自连接。参数顶层保留 `playerId`、`actorId`、`role`、`seatIndex`、`isHost`、`permissions`、`hostId`，客户端提交这些字段会收到 INVALID_REQUEST。合法目标可使用 `targetPlayerId`。准备和游戏动作共用同一会话的请求编号。恢复暂停后会换发阶段标识，迟到的旧阶段动作会被拒绝。
+
 ## 消息顺序与恢复
 
-1. 阶段 02 实现 session.hello、session.accepted、player.ready、room.action_result、room.snapshot、session.error、session.ended 和 room.closed。阶段 03 实现自动恢复、心跳和缺口同步，阶段 04 接入真实游戏逻辑。
+1. 阶段 02 实现 session.hello、session.accepted、player.ready、room.action_result、room.snapshot、session.error、session.ended 和 room.closed。阶段 03 实现自动恢复、心跳和缺口同步，阶段 04 接入通用引擎。验证插件只用于测试，数字竞猜暂缓。
 2. 每次变更先提交，再回传结果和按接收者生成的完整快照。只返回动作结果时不能推进本地版本。没有权限的视图固定为 null。结束本局时清除旧私密视图。
 3. v1 基线使用完整快照。独立视图消息用于同版本补充，只接受当前房间、对局、阶段和已应用版本一致的消息。更高版本先发 room.sync，忽略旧版本。不得拼接跨版本视图。
 4. 重连沿用同一 sessionId 和去重记录。新连接鉴权成功后替换旧连接，旧连接收到 SESSION_REPLACED 后清除本地凭证且不再自动重连。忽略非活动 connectionId 的迟到回调。

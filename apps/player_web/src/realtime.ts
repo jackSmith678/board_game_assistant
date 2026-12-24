@@ -27,6 +27,22 @@ function integer(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
+function validMatch(p: Record<string, unknown>) {
+  if (p.status !== 'playing' && p.status !== 'paused' && p.status !== 'finished') return true
+  return (
+    typeof p.matchId === 'string' &&
+    p.matchId.length > 0 &&
+    typeof p.phaseId === 'string' &&
+    p.phaseId.length > 0 &&
+    [p.phase, p.gameId, p.gameVersion, p.contentVersion].every(
+      (v) => v === undefined || typeof v === 'string',
+    ) &&
+    [p.deadline, p.remainingMs].every((v) => v == null || integer(v)) &&
+    (p.departedIds === undefined ||
+      (Array.isArray(p.departedIds) && p.departedIds.every((id) => typeof id === 'string')))
+  )
+}
+
 function validPayload(type: string, p: Record<string, unknown>) {
   switch (type) {
     case 'session.accepted':
@@ -41,6 +57,7 @@ function validPayload(type: string, p: Record<string, unknown>) {
         typeof p.status === 'string' &&
         (p.hostMode === 'player' || p.hostMode === 'spectator') &&
         p.hostViewState === null &&
+        validMatch(p) &&
         p.players.every(
           (player) =>
             record(player) &&
@@ -160,7 +177,12 @@ export class Realtime {
     })
   }
 
+  private clearPrivate() {
+    if (this.lobby?.privateState != null) this.lobby = { ...this.lobby, privateState: null }
+  }
+
   private detach() {
+    this.clearPrivate()
     ++this.generation
     clearTimeout(this.retry)
     clearInterval(this.heartbeat)
@@ -199,9 +221,14 @@ export class Realtime {
   }
 
   visibility(hidden: boolean) {
+    const wasHidden = this.hidden
     this.hidden = hidden
     if (this.stopped) return
     if (hidden) {
+      if (this.lobby?.privateState != null) {
+        this.clearPrivate()
+        this.emit()
+      }
       clearTimeout(this.retry)
       return
     }
@@ -209,6 +236,7 @@ export class Realtime {
     if (!this.connected || Date.now() - this.lastSignal >= this.policy.timeoutMs) {
       return this.start(true)
     }
+    if (wasHidden && this.lobby?.matchId && this.lobby.status !== 'finished') this.requestSync()
   }
 
   private lost() {
@@ -298,11 +326,26 @@ export class Realtime {
   }
 
   ready(value: boolean) {
+    if (this.lobby?.status === 'waiting') this.write('player.ready', { isReady: value })
+  }
+
+  play(actionType: string, params: Record<string, unknown>) {
+    const current = this.lobby
+    if (this.hidden || current?.status !== 'playing' || !current.matchId || !current.phaseId) return
+    this.write('game.action', {
+      matchId: current.matchId,
+      phaseId: current.phaseId,
+      actionType,
+      params,
+    })
+  }
+
+  private write(type: string, payload: object) {
     if (!this.connected || this.pending) return
     this.pending = requestId()
     this.action = setTimeout(() => this.lost(), this.policy.handshakeMs)
     this.emit()
-    this.send('player.ready', { isReady: value }, this.pending)
+    this.send(type, payload, this.pending)
   }
 
   private watch() {
@@ -348,6 +391,15 @@ export class Realtime {
       const snapshot = p as Snapshot
       if (!snapshot.players.some((player) => player.playerId === this.identity.playerId))
         return this.end(expired)
+      if (
+        this.lobby?.matchId !== snapshot.matchId ||
+        this.lobby?.phaseId !== snapshot.phaseId ||
+        snapshot.status === 'finished'
+      ) {
+        this.pending = ''
+        clearTimeout(this.action)
+      }
+      if (this.hidden || snapshot.status === 'finished') snapshot.privateState = null
       this.version = m.stateVersion
       this.lobby = snapshot
       clearTimeout(this.sync)
@@ -371,7 +423,11 @@ export class Realtime {
       if (m.stateVersion > this.version) this.requestSync()
       return
     }
-    if (m.type === 'room.action_result' && this.pending && m.requestId === this.pending) {
+    if (
+      (m.type === 'room.action_result' || m.type === 'game.action_result') &&
+      this.pending &&
+      m.requestId === this.pending
+    ) {
       clearTimeout(this.action)
       this.pending = ''
       // The subsequent snapshot commits the version. An acknowledgement alone never does.
@@ -382,6 +438,9 @@ export class Realtime {
     if (m.stateVersion > this.version) return this.requestSync()
     if (
       !this.lobby ||
+      this.lobby.status === 'finished' ||
+      (this.hidden && m.type === 'game.private_state') ||
+      !this.lobby.matchId ||
       m.stateVersion !== this.version ||
       p.matchId !== this.lobby.matchId ||
       p.phaseId !== this.lobby.phaseId

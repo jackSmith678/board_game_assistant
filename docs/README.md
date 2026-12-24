@@ -4,6 +4,8 @@
 
 ## 当前阶段与历史验证
 
+阶段 04 先实现通用引擎。测试插件只用于自动化验证，数字竞猜暂缓。[设计决策](adr/008-game-engine.md) · [阶段报告](reports/phase-04/PHASE_REPORT.md) · [测试和证据](reports/phase-04/TEST_REPORT.md)
+
 阶段 03 支持 6 位手动凭证和原席位自动恢复。[构建与运行](../README.md) · [协议与时序设置](adr/007-realtime.md) · [阶段报告](reports/phase-03/PHASE_REPORT.md) · [真机验收](reports/phase-03/TEST_REPORT.md)
 
 阶段 02 保留历史记录，真机结果待补。[房间设计与依赖](adr/006-lobby.md) · [阶段报告](reports/phase-02/PHASE_REPORT.md) · [测试与验收清单](reports/phase-02/TEST_REPORT.md)
@@ -34,7 +36,7 @@
 | [01 工程骨架](PHASES/PHASE_01_FOUNDATION.md) | 端到端构建、静态资源打包与 CI |
 | [02 房间系统](PHASES/PHASE_02_ROOM_SYSTEM.md) | 两台玩家手机加入，同步准备状态并收到关房通知 |
 | [03 实时通信](PHASES/PHASE_03_REALTIME.md) | 断线恢复、快照同步、去重、限流和协议兼容 |
-| [04 游戏引擎](PHASES/PHASE_04_GAME_ENGINE.md) | 数字竞猜验证从开局到结算的完整流程 |
+| [04 游戏引擎](PHASES/PHASE_04_GAME_ENGINE.md) | 通用引擎与测试插件，数字竞猜暂缓 |
 | [05 首款正式游戏](PHASES/PHASE_05_FIRST_GAME.md) | 3 至 10 人原创卧底游戏与两种房主模式 |
 | [06 游戏平台](PHASES/PHASE_06_GAME_PLATFORM.md) | 内容管理、数据库迁移与第二款正式游戏 |
 | [07 交互体验](PHASES/PHASE_07_UI_UX.md) | 双端主要流程与聚会场景走查 |

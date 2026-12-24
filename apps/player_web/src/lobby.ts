@@ -39,6 +39,14 @@ export type Snapshot = {
   isLocked: boolean
   hostMode: 'player' | 'spectator'
   status: string
+  gameId?: string
+  gameVersion?: string
+  contentVersion?: string
+  phase?: string
+  deadline?: number | null
+  remainingMs?: number | null
+  departedIds?: string[]
+  result?: unknown
   matchId: string | null
   phaseId: string | null
   publicState: unknown

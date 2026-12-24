@@ -249,3 +249,94 @@ test('hidden retry waits for foreground, and short tab switches keep a healthy s
   await rt.visibility(false)
   assert.deepEqual(calls, [2])
 })
+
+test('game actions bind to the live phase, wait for ack and stop across pause and rematch', (t) => {
+  const { ws, rt, last } = fixture(t)
+  const snapshot = {
+    ...server['room.snapshot'],
+    status: 'playing',
+    matchId: 'm1',
+    phaseId: 'p1',
+    privateState: { secret: 'own' },
+  }
+  const update = (v, patch = {}) =>
+    ws.onmessage({ data: frame('room.snapshot', v, { ...snapshot, ...patch }) })
+  rt.play('select', { value: 1 })
+  assert.equal(ws.sent.length, 1)
+  update(3)
+  rt.play('select', { value: 1 })
+  rt.play('select', { value: 2 })
+  assert.equal(ws.sent.length, 2)
+  const m = ws.sent.at(-1)
+  assert.equal(m.type, 'game.action')
+  assert.deepEqual(m.payload, {
+    matchId: 'm1',
+    phaseId: 'p1',
+    actionType: 'select',
+    params: { value: 1 },
+  })
+  assert.equal(last().pending, true)
+  ws.onmessage({
+    data: frame('game.action_result', 4, { applied: true, stateVersion: 4 }, m.requestId),
+  })
+  assert.equal(last().pending, false)
+  update(4, { status: 'paused' })
+  rt.play('select', { value: 3 })
+  assert.equal(ws.sent.length, 2)
+  update(5, { phaseId: 'p2' })
+  rt.play('select', { value: 4 })
+  assert.equal(ws.sent.at(-1).payload.phaseId, 'p2')
+  update(6, { status: 'finished', phaseId: 'p3', privateState: null })
+  assert.equal(last().pending, false)
+  ws.onmessage({
+    data: frame('game.private_state', 6, { matchId: 'm1', phaseId: 'p3', view: { secret: 'old' } }),
+  })
+  assert.equal(last().lobby.privateState, null)
+  update(7, { matchId: 'm2', phaseId: 'p4', privateState: null })
+  assert.equal(last().lobby.privateState, null)
+  rt.stop()
+})
+
+test('game secrets are redacted while hidden or offline and refreshed on return', (t) => {
+  const { rt, ws, last } = fixture(t)
+  const snapshot = {
+    ...server['room.snapshot'],
+    status: 'playing',
+    matchId: 'm',
+    phaseId: 'p',
+    privateState: { choice: 1 },
+  }
+  ws.onmessage({ data: frame('room.snapshot', 3, snapshot) })
+  rt.visibility(true)
+  assert.equal(last().lobby.privateState, null)
+  ws.onmessage({ data: frame('room.snapshot', 4, snapshot) })
+  ws.onmessage({ data: frame('game.private_state', 4) })
+  assert.equal(last().lobby.privateState, null)
+  rt.visibility(false)
+  assert.equal(ws.sent.at(-1).type, 'room.sync')
+  ws.onmessage({ data: frame('room.snapshot', 4, snapshot) })
+  assert.deepEqual(last().lobby.privateState, { choice: 1 })
+  ws.onclose()
+  assert.equal(last().lobby.privateState, null)
+  rt.stop()
+})
+
+test('a playing snapshot needs real match and phase ids, with safe optional timing', () => {
+  const playing = {
+    ...server['room.snapshot'],
+    status: 'playing',
+    matchId: 'm',
+    phaseId: 'p',
+    deadline: 10000,
+  }
+  assert.ok(decodeServer(frame('room.snapshot', 5, playing), 'r'))
+  for (const bad of [
+    { matchId: null },
+    { phaseId: 3 },
+    { deadline: -1 },
+    { remainingMs: 1.5 },
+    { departedIds: [false] },
+  ]) {
+    assert.equal(decodeServer(frame('room.snapshot', 5, { ...playing, ...bad }), 'r'), null)
+  }
+})

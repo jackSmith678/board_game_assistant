@@ -1,7 +1,15 @@
 /// The host's role, independent from the identity of a player seat.
 enum HostMode { player, spectator }
 
-enum RoomStatus { creating, waiting, preparing, closed }
+enum RoomStatus {
+  creating,
+  waiting,
+  preparing,
+  playing,
+  paused,
+  finished,
+  closed,
+}
 
 const avatars = ['leaf', 'sun', 'wave', 'star', 'moon', 'fire'];
 
