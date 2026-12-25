@@ -1,0 +1,12 @@
+{
+  "id": "example.sun_moon",
+  "name": "日月默契",
+  "author": "同桌示例作者",
+  "description": "两人看同一个词，30 秒内各选太阳或月亮。选得一样就成功。超时或有人退出则中止。",
+  "version": "1.0.0",
+  "sdkVersion": "1.0",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "minutes": 1,
+  "entry": { "server": "server/main.js", "web": "web/index.html" }
+}

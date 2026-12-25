@@ -8,6 +8,8 @@
 
 ## 阶段 06.5 · 试用独立游戏包
 
+**开发自己的游戏**，从[独立游戏包开发指南](docs/GAME_DEVELOPMENT_GUIDE.md)（[Word 版](docs/同桌独立游戏包开发指南.docx)）开始。跟着[日月默契](games/sun_moon/)编写规则和双端页面，完成自测、受信签名、导入和两人联机。
+
 建房前打开“游戏详情、内容与历史”，点“安装接力示例”即可离线试用。也可导入[同一个 ZIP](apps/host_app/assets/examples/relay.zip)，或填写返回已签名游戏包的 HTTPS 直链。确认来源后返回首页，房主参与时再加入一人即可按座次击掌。游玩期间无需互联网。首次引入原生依赖，旧版本请停掉后重新运行。
 
 [方案 B 与迁移顺序](docs/PHASES/PHASE_06_5_GAME_RUNTIME.md) · [作者打包与公钥配置](docs/GAME_PACKAGE_SPEC.md) · [示例源码](games/relay/) · [阶段 06.5 报告](docs/reports/phase-06.5/PHASE_REPORT.md) · [本批测试和真机验收](docs/reports/phase-06.5/TEST_REPORT.md)

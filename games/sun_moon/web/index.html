@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日月默契</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;
+  background:#182342;color:white;font:16px system-ui,sans-serif}
+main{width:100%;text-align:center;padding:12px 0}
+h1{font-size:32px;margin:12px 0} small{color:#c3d3fa}
+button{width:42%;max-width:160px;border:0;border-radius:16px;
+  font:600 18px system-ui;padding:16px 0;background:#ffd78a;color:#182342}
+button+button{background:#c3d3fa;margin-left:8px}
+button:before{content:"";display:block;width:30px;height:30px;
+  margin:0 auto 9px;border-radius:50%;background:#b34e12}
+button+button:before{background:none;box-shadow:inset 11px -4px #32467c}
+button:disabled{opacity:.6} #timer{font-variant-numeric:tabular-nums}
+</style>
+<main>
+<small>日月默契 · 这个词让你想到什么？</small>
+<h1 id="word">等待开局</h1>
+<p id="info" role="status"></p>
+<button disabled value="sun">太阳</button>
+<button disabled value="moon">月亮</button>
+<p id="timer"></p>
+</main>
+<script>
+const find = id => document.getElementById(id)
+const buttons = document.querySelectorAll('button')
+const names = { sun: '太阳', moon: '月亮' }
+const reasons = { timeout: '时间到', depart: '有人退出', end: '房主结束' }
+let view
+function tick() {
+  if (!view) return
+  const ms = view.status === 'paused' ? view.remainingMs
+    : view.deadline - Date.now() - (view.serverOffsetMs || 0)
+  find('timer').textContent = !view.result && ms >= 0
+    ? '剩余 ' + Math.ceil(ms / 1000) + ' 秒' : ''
+}
+setInterval(tick, 250)
+window.addEventListener('message', ({ data: v }) => {
+  if (v?.kind !== 'snapshot') return
+  view = v
+  const r = v.result, mine = v.privateState?.choice
+  find('word').textContent = v.publicState?.word || '日月默契'
+  find('info').textContent = r?.aborted ? reasons[r.reason] || '本局中止'
+    : r ? (r.matched ? '默契达成！' : '这次想法不同')
+    : v.status === 'paused' ? '已暂停'
+    : !v.me ? '已提交 ' + v.publicState.count + ' / 2'
+    : mine ? '你选了' + names[mine] + '，等对方选择'
+    : v.pending ? '提交中' : '按第一印象选一次'
+  for (const b of buttons) {
+    b.disabled = v.status !== 'playing' || !v.me || !!mine || v.pending
+  }
+  tick()
+})
+for (const b of buttons) b.onclick = () => {
+  if (b.disabled) return
+  const { matchId, phaseId } = view
+  const a = { kind: 'play', matchId, phaseId, type: 'pick',
+              params: { choice: b.value } }
+  if (window.GameBridge) window.GameBridge.postMessage(JSON.stringify(a))
+  else parent.postMessage(a, '*')
+}
+</script>
+</html>

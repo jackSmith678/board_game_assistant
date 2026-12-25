@@ -30,7 +30,8 @@
 | 系统如何分层 | [架构](ARCHITECTURE.md) · [数据模型](DATA_MODEL.md) · [状态机](STATE_MACHINE.md) |
 | 玩家如何加入、操作和恢复 | [协议总则](NETWORK_PROTOCOL.md) · [HTTP 接口](API_SPEC.md) · [WebSocket 消息](WEBSOCKET_SPEC.md) |
 | 权限、隐私与存储 | [安全边界](SECURITY.md) · [数据库设计](DATABASE_SCHEMA.md) |
-| 独立游戏包 | [SDK 1.0 与签名](GAME_PACKAGE_SPEC.md) · [游戏样例](../games/relay/) · [安装与版本](DATABASE_SCHEMA.md) |
+| 开发并导入独立游戏 | [作者指南](GAME_DEVELOPMENT_GUIDE.md) · [Word 版](同桌独立游戏包开发指南.docx) · [日月默契源码](../games/sun_moon/) |
+| 游戏包接口与安装 | [SDK 1.0 与签名](GAME_PACKAGE_SPEC.md) · [击掌接力源码](../games/relay/) · [安装与版本](DATABASE_SCHEMA.md) |
 | 游戏开发 | [插件契约](GAME_PLUGIN_SPEC.md) · [数字竞猜](GAME_RULES/NUMBER_GUESS.md) · [词间暗号](GAME_RULES/UNDERCOVER.md) · [五题小赛](GAME_RULES/QUIZ.md) |
 | 页面与验收 | [交互规范](DESIGN_SYSTEM.md) · [测试策略](TEST_STRATEGY.md) · [真机验证用例](POC_CHECKLIST.md) |
 | 开发与交付 | [执行流程](AGENT_START_PROMPT.md) · [阶段报告](reports/PHASE_REPORT_TEMPLATE.md) · [测试报告](reports/TEST_REPORT_TEMPLATE.md) |
