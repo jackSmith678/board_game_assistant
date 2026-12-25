@@ -1,6 +1,6 @@
 # 阶段完成报告模板
 
-复制到 `docs/reports/phase-XX/PHASE_REPORT.md`，以两位阶段编号替换 XX。保留历史报告，复测增加日期和修订记录。
+复制到 `docs/reports/phase-XX/PHASE_REPORT.md`，以阶段编号（含 06.5）替换 XX。保留历史报告，复测增加日期和修订记录。
 
 | 项目 | 填写内容 |
 |---|---|

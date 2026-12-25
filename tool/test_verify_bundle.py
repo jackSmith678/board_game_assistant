@@ -31,3 +31,26 @@ class BundleTest(unittest.TestCase):
                 archive.writestr("other/file", b"unused")
             for artifact in (app, apk):
                 self.assertEqual(read_assets(artifact), {"index.html": b"ok"})
+
+    def test_examples_match_checked_in_packages_on_both_platforms(self):
+        from verify_bundle import verify_examples
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root) / "examples"
+            source.mkdir()
+            package = source / "relay.zip"
+            app = Path(root) / "Runner.app"
+            assets = app / "Frameworks/App.framework/flutter_assets/assets/examples"
+            assets.mkdir(parents=True)
+            (assets / "relay.zip").write_bytes(b"signed")
+            apk = Path(root) / "app.apk"
+            with ZipFile(apk, "w") as archive:
+                archive.writestr("assets/flutter_assets/assets/examples/relay.zip", b"signed")
+            for artifact in (app, apk):
+                package.write_bytes(b"signed")
+                verify_examples(source, artifact)
+                package.write_bytes(b"changed")
+                with self.assertRaises(ValueError):
+                    verify_examples(source, artifact)
+            package.unlink()
+            with self.assertRaises(ValueError):
+                verify_examples(source, Path(root) / "empty.app")

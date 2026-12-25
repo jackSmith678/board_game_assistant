@@ -1,6 +1,6 @@
 # 多人离线桌游平台项目规范
 
-文档版 1.1.0，协议 v1。本文规定产品边界、技术选型和交付要求。负责人已确认大厅身份、凭证加入与单版本同步方案（ADR 001、002），阶段 04 先实现通用引擎，数字竞猜暂缓。阶段 05 已确认「词间暗号」规则 1.0.0（ADR 003）。其余状态见 [决策清单](REQUIREMENTS_DECISIONS.md)。
+文档版 1.2.0，协议 v1。本文规定产品边界、技术选型和交付要求。负责人已确认大厅身份、凭证加入与单版本同步方案（ADR 001、002），阶段 04 先实现通用引擎，数字竞猜暂缓。阶段 05 已确认「词间暗号」规则 1.0.0（ADR 003）。阶段 06 已批准「五题小赛」和 SQLite 最小匿名摘要方案。阶段 06.5 已采用[运行时游戏包方案 B](adr/011-game-packages.md)。其余状态见 [决策清单](REQUIREMENTS_DECISIONS.md)。
 
 ## 1. 规范优先级
 
@@ -22,11 +22,11 @@
 - 玩家无需安装 App、注册账号或访问互联网。
 - 房主创建房间时选择参与游戏或仅主持。
 - Android、iOS 均支持作为房主，但必须遵守操作系统网络权限和后台运行限制。
-- MVP 玩家人数目标 3 至 10 人。房主不参与时不占玩家席位。数字竞猜验证阶段允许 2 人。人数统计只计算玩家席位。
+- MVP「词间暗号」3 至 10 人，「五题小赛」2 至 10 人。房主不参与时不占玩家席位。人数统计只计算玩家席位。
 
 ## 3. 不可违反的产品约束
 
-1. 完全离线：运行时不得依赖云服务、公网 API、CDN、在线字体、远程图片、第三方登录或在线配置。
+1. 游玩完全离线。只有房主在建房前主动选择链接安装时允许访问下载地址。对局和本地安装不得依赖云服务、公网 API、CDN、在线字体、远程图片、第三方登录或在线配置。
 2. 房主权威：角色分配、规则校验、计分、投票有效性、胜负判定只能由房主端服务端执行。
 3. 玩家端不可信：不得采信客户端传来的 playerId、角色、分数、权限、投票资格或阶段。
 4. 私密信息隔离：服务端按玩家身份生成私密状态。不得把全量私密状态广播后由前端自行隐藏。
@@ -42,12 +42,12 @@
 ## 4. 技术基线
 
 - 房主端：Flutter + Dart。状态管理优先 Riverpod。
-- 本地服务：Dart `shelf`、`shelf_router`、`shelf_web_socket`。静态资源由 App 内置 assets 提供。
+- 本地服务：Dart `shelf`、`shelf_router`、`shelf_web_socket`。平台静态资源来自内置 assets，独立游戏只公开当前包的页面。
 - 玩家端：Vue 3 + TypeScript + Vite。Pinia 可按复杂度采用。
-- 数据：SQLite（可评估 Drift）。实时状态以内存为主，必要快照和历史落盘。
+- 数据：SQLite。实时状态仅保留在内存，目录、设置、游戏内容和匿名结算摘要落盘。
 - 通信：HTTP + WebSocket。HTTP 与 WS 尽量共用端口。
 - 服务监听：局域网可达接口，通常绑定 `0.0.0.0`。禁止仅绑定 loopback。
-- Web 构建产物必须随 Flutter App 打包。
+- Vue 大厅构建产物随 App 分发。目标是内置与外部游戏统一采用[签名 ZIP](GAME_PACKAGE_SPEC.md)，由受限 QuickJS 在房主端运行规则，WebView 和玩家浏览器复用同一页面。两款正式游戏分批迁移。
 - 依赖版本在实施时核验兼容性并锁定。不得未经 ADR 替换核心技术栈。
 
 ## 5. 目标架构边界
@@ -62,11 +62,13 @@
 
 `game_models`：跨模块数据模型。
 
-`game_plugins`：游戏注册和插件实现。
+`game_plugins` 负责注册和迁移期的 Dart 游戏。
 
-`games/*`：单个游戏规则、状态、配置、内容、测试。
+`game_runtime` 负责清单、脚本动作适配与按席位投影。解压、验签、脚本引擎和 WebView 由宿主适配。
 
-推荐仓库结构：
+`games/*` 按游戏管理规则、视图、清单、内容与测试。新增独立游戏不改变平台传输层和界面路由。
+
+以下为目标目录。0.6.5 已提供 `games/relay/`。下列 `games/quiz/` 与 `games/undercover/` 分别在 06.5.6、06.5.7 迁移时建立，现有规则仍位于 `packages/game_plugins/`。
 ```text
 apps/host_app/
 apps/player_web/
@@ -75,8 +77,10 @@ packages/game_protocol/
 packages/game_models/
 packages/game_common/
 packages/game_plugins/
+packages/game_runtime/
 games/undercover/
-games/number_guess/
+games/relay/
+games/quiz/
 docs/
   PROJECT_SPEC.md
   ARCHITECTURE.md
@@ -131,5 +135,5 @@ ADR 保存于 `docs/adr/`，标记提议、已批准、已否决或已取代，�
 - 私密状态隔离测试通过。
 - 所有 Web 静态资源由 App 本地提供，无必需公网请求。
 - 关闭房间后会话撤销、服务停止、资源释放。
-- 新游戏可复用房间、传输和会话核心。按 [验收矩阵](TEST_STRATEGY.md) 核对 AC-01 至 AC-10。
+- 新游戏可复用房间、传输和会话核心。按 [验收矩阵](TEST_STRATEGY.md) 核对 AC-01 至 AC-11。
 - 用户文档、开发文档、测试报告和已知问题清单完整。

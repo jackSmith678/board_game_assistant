@@ -9,6 +9,7 @@ POST 要求 `Content-Type: application/json`，请求体均含字符串 requestI
 | 方法与路径 | 所需凭证及输入 | 成功时返回的 data 字段 |
 |---|---|---|
 | GET / | 无 | 本地 HTML，页面资源均由应用提供 |
+| GET /game/index.html | 无，限当前已选独立游戏 | 仅返回公开的单文件 HTML，禁缓存，沙箱仅允许脚本 |
 | GET /api/health | 无 | status、protocolVersion |
 | GET /api/room | 加入凭证或有效会话 | roomId、roomCode、status、gameId、playerCount、maxPlayers、isLocked |
 | POST /api/join | 加入凭证，roomId、nickname、avatarId | roomId、playerId、sessionToken、stateVersion |
@@ -63,3 +64,7 @@ POST 要求 `Content-Type: application/json`，请求体均含字符串 requestI
 ## 刷新与离开
 
 刷新或网络中断时先以原凭证调用恢复接口，再完成 WS 握手并等待快照。lastStateVersion 仅供诊断。恢复不得新建席位，过期或撤销返回 SESSION_EXPIRED。恢复接口只核验原会话，不延长断线期限，成功握手才恢复在线状态。主动离开后清除本地数据，重复使用已撤销凭证仍须拒绝。游戏中主动离开的裁决由插件定义。
+
+## 独立游戏页面
+
+仅对选用了独立包的房间开放固定路径。拒绝查询参数、其他文件名与非 GET 方法，game 路径不回退到 SPA。页面不得含完整题库、秘密、会话或服务脚本。浏览器不从 HTTP 查询私密状态。详见[页面桥接](GAME_PACKAGE_SPEC.md)。

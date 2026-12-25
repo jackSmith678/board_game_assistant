@@ -1,24 +1,81 @@
-# SQLite 数据与迁移
+# SQLite 资料库与内容文件
 
-阶段 06 实施，保存范围按 [ADR 003](adr/003-games.md) 评审。以下为逻辑表设计。运行中的房间和会话以内存为准，浏览器重连直接读取当前权威状态。
+0.6.0 起按 [ADR 003](adr/003-games.md) 和 [ADR 010](adr/010-local-library.md) 实施。本机数据库为 `tongzhuo.db`，当前 `user_version` 为 2。房主设备持有资料库，浏览器无法请求整份内容。运行时的房间、会话、倒计时、选票与私密牌仅存于进程内存。
 
-## 表与约束
+## 房主操作
 
-| 表 | 主键与关键列 | 约束 |
-|---|---|---|
-| game_catalog | game_id、game_version 联合主键，enabled、metadata_json | 每个版本单独校验，引用旧局时保留版本 |
-| game_content | content_id、content_version 联合主键，game_id、game_version、payload_json、license | 引用目录版本。导入时校验格式、重复项与来源 |
-| app_settings | key 主键，value_json、updated_at | 仅保存白名单设置，不存登录或管理信息 |
-| room_history | room_id 主键，host_mode、created_at、closed_at | 创建时模式仅作初始记录，未关房时 closed_at 可空 |
-| game_history | match_id 主键，room_id、game_id、game_version、host_mode、started_at、ended_at、result_json | 引用房间与目录版本。按局保存实际模式和最小结算摘要 |
-| room_snapshots | room_id、state_version 联合主键，match_id、game_id、game_version、schema_version、created_at、snapshot_json | 只保存确有恢复用途的字段，关房清除 |
+建房前打开“游戏详情、内容与历史”。可以停用游戏，至少保留一款启用的内置游戏。点击“编辑内容”可增删条目，点某行修改，填写来源后“保存全部”。“导出模板”保存该游戏的当前完整内容。用系统文件选择器选择“导入 JSON”，校验通过后核对条目数与授权来源再确认。导入整库会替换当前游戏的内容。
 
-ID 和 JSON 用 TEXT，时间和状态版本用 INTEGER，布尔值限 0、1。按房间及结束时间索引历史。默认不创建玩家画像表，不保存真实身份、会话令牌、加入链接、隐藏词或其他玩家的私密视图。
+“恢复上一版”回到最近一次更改前的内容。“恢复内置”重新采用安装包中的原始内容。每次保存增加本机修订号。文件只携带格式和适用规则版本，不能指定本机修订号。
 
-## 写入、清除与恢复
+“备份到文件”生成两款游戏当前内容与设置的 JSON，包含启用状态、当前选择、授权说明，不包含对局历史。备份可能含题目答案和完整词库，请保存在可信位置。“从文件恢复”校验所有条目和设置后整批替换。任一部分失败则保持原样，保留原有历史。只导入和导出拥有相应使用权的内容。
 
-1. 保存结算时同一事务写入房间引用与对局摘要，match_id 重复不得重复计分。存储失败要提示历史未保存，不能回滚已通知玩家的胜负。
-2. 内容导入先完整解析到临时区。验证版本、类型、条目上限、必填字段与许可证后事务提交。失败时报告错误项并保留旧内容。进行中的对局继续使用原版本。
-3. 备份只包含设置、授权内容和允许导出的历史。导入前校验格式和版本。提供清除历史入口，删除关联摘要与已结束房间记录，不影响活跃房间。
-4. 启动时读数据库版本，迁移前先备份。逐版本执行事务，校验外键和记录数后提交版本。失败回滚，保留原库。高于当前支持版本时停止写入并提示升级。
-5. 测试覆盖空库、上一版数据、重复迁移、中途失败、损坏导入、磁盘写入失败和历史清除。快照不承诺进程强退后无损续局。
+## 文件格式 1
+
+UTF-8 JSON，文件不超过 1 MiB。题库 5 至 500 条，词库 3 至 500 条。仅接受列出的字段。`license` 填 1 至 100 个码点的来源与授权说明，不能留空。文本去除前后空白，拒绝控制符。内容仅按纯文本展示，不执行脚本或下载插件。
+
+可直接使用[题库示例](GAME_RULES/examples/quiz.json)和[词库示例](GAME_RULES/examples/words.json)测试导入。
+
+### 五题小赛
+
+`prompt` 为 1 至 120 个码点。`choices` 恰好四个不同的选项，每项 1 至 60 个码点。`answer` 是从 0 起算的整数索引。题干不得重复。以下完整示例可用于测试。
+
+```json
+{
+  "schema": 1,
+  "gameId": "quiz_original",
+  "gameVersion": "1.0.0",
+  "license": "同桌原创测试题",
+  "items": [
+    {"prompt":"一周几天？","choices":["五","六","七","八"],"answer":2},
+    {"prompt":"哪个是偶数？","choices":["三","六","九","十一"],"answer":1},
+    {"prompt":"十的两倍是多少？","choices":["二十","三十","四十","五十"],"answer":0},
+    {"prompt":"半小时有多少分钟？","choices":["十","二十","四十","三十"],"answer":3},
+    {"prompt":"三角形有几条边？","choices":["一","二","三","四"],"answer":2}
+  ]
+}
+```
+
+### 词间暗号
+
+每对包含两个不同词，每个词 1 至 12 个码点。倒序或跨分类的同一对词也算重复。每个分类至少保留一对。`all` 仅用于开局混合抽取。
+
+```json
+{
+  "schema": 1,
+  "gameId": "undercover_original",
+  "gameVersion": "1.0.0",
+  "license": "同桌原创测试词对",
+  "items": [
+    {"theme":"daily","words":["背包","提包"]},
+    {"theme":"food","words":["煎饼","烙饼"]},
+    {"theme":"outside","words":["长椅","石凳"]}
+  ]
+}
+```
+
+备份根对象为 `backup`（整数 1）、`selected`（已启用的游戏 ID）、`disabled`（已停用 ID 数组）、`packs`（两款内置游戏各一份内容）。请使用应用生成的备份。每个包按上面的同一格式校验。
+
+## 数据表与升级
+
+| 表 | 存储内容和约束 |
+|---|---|
+| game_catalog | `game_id`、`game_version` 联合主键。有效的 `enabled` 为 0 或 1。`metadata_json` 由本机注册的插件生成 |
+| game_content | 以游戏 ID、规则版本和整数 `revision` 联合定位。仅保留当前版与上一版的 `payload_json` 和 `license`。修订号 n 映射到内容版本 1.0.n |
+| app_settings | `key` 主键，保存 `selected` 与独立游戏版本指针 `gamePackages`，值为 JSON，记录修改时间 |
+| room_history | 本机独立生成房间关联键，记录建房及关房时间。未结算的房间不产生历史 |
+| game_history | 以 `match_id` 去重，引用房间与游戏目录。保留规则版本、内容版本、开局和结束时间、人数、实际房主模式和匿名 `result_json`。按结束时间、房间建索引 |
+
+胜负先在房间内生效，再将房间引用和摘要写入同一事务。「词间暗号」只记获胜方、平局或中止。「五题小赛」只记最高分与并列人数，或中止。历史不记录昵称、玩家 ID、私密视图、个人答案、令牌、地址或邀请。界面列出最近 100 局，“清除全部历史”清除全部对局与对应房间记录，保留设置和内容。
+
+空库依次建 v1 目录、内容、设置及 v2 历史表。v1 为迁移测试基线，0.5.0 未部署 SQLite。旧版升级前关闭连接并保留 `.before-v2` 原库副本。在事务内校验记录数、内容及外键后提交版本，失败回滚。高于支持版本时拒绝写入，提示升级并允许临时使用内置内容。进程重启后不恢复上一房间。
+
+[资料库实现](../apps/host_app/lib/infrastructure/local_library.dart) · [版本、回滚与写入失败测试](../apps/host_app/integration_test/library_test.dart) · [内容校验测试](../test/content_test.dart)
+
+## 0.6.5 的签名游戏包
+
+沿用 user_version 2。独立文件写入数据库旁的 tongzhuo.db.games/pkg-随机名/。app_settings.gamePackages 保存游戏 ID 到目录名数组的映射，首项激活，第二项用于回退，最多 24 个独立 ID。每次启动复验签名和 ID，损坏时尝试上一版，再回退至可用内置游戏。未被引用的目录不会自动注册。
+
+安装新版本前验证同一发布者、不同版本并试运行。独立目录写完并复核后再事务更新设置及目录元数据。写失败保留原选择。卸载移除激活指针及本地文件，保留历史所引用的元数据。独立游戏 result_json 固定为空对象，脚本没有任意历史写入能力。
+
+JSON 格式 1 的备份与恢复只涉及原两款游戏。若选中独立包，备份使用首款启用的内置游戏作为选择。恢复仍保留已安装的 ZIP 游戏和启用状态。换设备需另存原 ZIP 并重新安装。[安装器](../apps/host_app/lib/infrastructure/installed_games.dart) · [SDK 与限额](GAME_PACKAGE_SPEC.md)

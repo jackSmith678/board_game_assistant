@@ -19,7 +19,9 @@
   │   ├─ NetworkAddressProvider
   │   ├─ AssetWebHost
   │   └─ SQLite repositories
-  └─ Authoritative Game Runtime
+  └─ GameCoordinator → GamePlugin
+      ├─ ScriptGame → QuickJS（规则、裁决与投影）
+      └─ 迁移期保留原两款 Dart 插件
 ```
 
 ## 2. 依赖方向
@@ -27,7 +29,7 @@
 - Presentation -> Application -> Domain
 - Infrastructure 实现 Domain/Application 定义的接口。
 - `game_core` 不依赖 Flutter、shelf、WebSocket、Vue。
-- `games/<game>` 依赖 `game_core` 和 `game_models`，不得依赖网络层。
+- 独立游戏只依赖 [SDK 1.0](GAME_PACKAGE_SPEC.md) 的 JSON 契约。纯 Dart 的 game_runtime 将脚本适配为 GamePlugin。宿主注入脚本执行器，游戏不能依赖 Flutter 或直接访问网络。
 - `player_web` 只依赖协议定义和 UI 状态，不承担规则裁决。
 
 ## 3. 关键组件职责
@@ -82,13 +84,21 @@ iOS：配置本地网络使用说明。MVP 前台运行、屏幕常亮。后台�
 ## 6. 持久化边界
 
 - 活跃房间和实时游戏状态以内存为权威。
-- SQLite 保存游戏目录、原创内容、设置、历史记录、必要快照。
+- SQLite 保存目录、设置、原创或授权内容和匿名对局摘要。按 [ADR 010](adr/010-local-library.md) 执行。
 - 不承诺房主进程被系统强杀后无损恢复。必须向用户明确说明。
-- 写入快照时记录 schemaVersion、roomId、matchId、gameId、gameVersion、stateVersion 和时间戳。保存边界见 [数据库设计](DATABASE_SCHEMA.md)。
+- 不写入运行时房间快照。保存边界见 [数据库设计](DATABASE_SCHEMA.md)。
 
 ## 7. 静态 Web 资源
 
 - Vite `dist` 在构建流程中复制/打包到 Flutter assets。
 - 服务端提供 MIME 类型、缓存策略、路径安全和 SPA fallback。仅页面导航可回退，缺失静态文件、未知 API 和 WS 路由不能返回首页。
-- 不允许路径穿越。只允许读取打包资源白名单路径。
+- 不允许路径穿越。只允许读取平台白名单和当前游戏页面。
 - CI 扫描产物中的公网 URL、远程字体、远程图片和外部脚本引用。
+
+## 8. 运行时加载与过渡
+
+按 [ADR 011](adr/011-game-packages.md) 实施。建房前，文件、内置示例或 HTTPS 返回的字节经 [GamePackage](../apps/host_app/lib/infrastructure/game_package.dart) 限额、验签和清单校验。房主确认后试运行两种模式，将解压文件写到独立私有目录，再由 SQLite 事务同时更新目录、激活版本与选择。每次启动复验签名。
+
+建房时固定规则和页面。GameCoordinator 提供时钟、动作来源、暂停和退出事件。[ScriptGame](../packages/game_runtime/lib/src/script_game.dart) 在提交前验证完整返回值。每个动作使用独立 QuickJS 实例。广播、刷新和重连只读取上次提交的投影。受信包负责保证公开字段不含秘密。
+
+WebView 使用本地 HTML 字符串，Vue 入口嵌入沙箱 iframe，两端共用页面。管理命令始终属于 Flutter。仅主持没有私密席位。原两款游戏尚保留原生面板、Vue 页面及 Dart 规则，按 06.5.6 至 06.5.9 迁移后移除。

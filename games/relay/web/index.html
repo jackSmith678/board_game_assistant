@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>击掌接力</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fcf5dd;color:#153d36;font-family:system-ui,sans-serif;text-align:center}
+main{padding:22px 14px}header{font-weight:700;letter-spacing:2px}h1{font-size:24px;margin:14px 0 8px;overflow-wrap:anywhere}
+#meter{display:flex;gap:5px;margin:22px auto;max-width:360px}
+i{height:9px;border-radius:5px;background:#e2d8b6;flex:1}i.passed{background:#1e7661}
+button{font:inherit;font-weight:700;min-height:54px;width:100%;border:0;border-radius:16px;background:#164f41;color:white}
+button:disabled{background:#eae0c3;color:#54513e}
+svg{margin-top:18px}#timer{display:block;margin-top:10px;font-variant-numeric:tabular-nums}
+</style>
+<main>
+  <header>击掌接力</header>
+  <svg viewBox="0 0 100 58" width="100" height="58" aria-hidden="true">
+    <path fill="#f3aa48" d="M14 43 7 9q0-5 5-3l10 21-3-23q1-5 6-2l8 23 2-20q2-5 6 0l2 24 5-8q6-3 5 4L43 48 26 56Z"/>
+    <path fill="#24735f" d="m86 43 7-34q0-5-5-3L78 27l3-23q-1-5-6-2l-8 23-2-20q-2-5-6 0l-2 24-5-8q-6-3-5 4l10 23 17 8Z"/>
+  </svg>
+  <h1 id="title" aria-live="polite">等待接力</h1>
+  <div id="meter"></div>
+  <button disabled>等待开局</button>
+  <span id="timer"></span>
+</main>
+<script>
+const button = document.querySelector('button')
+let view
+function tick() {
+  const seconds = view?.deadline ? Math.max(0, Math.ceil((view.deadline - Date.now() - (view.serverOffsetMs || 0)) / 1000)) : 0
+  document.querySelector('#timer').textContent = seconds ? '本棒还剩 ' + seconds + ' 秒' : ''
+}
+window.addEventListener('message', ({data}) => {
+  if (data?.kind !== 'snapshot') return
+  view = data
+  const p = data.publicState
+  const current = data.players.find(s => s.playerId === p.current)
+  const mine = !!data.privateState?.canTap
+  document.querySelector('#title').textContent = data.result ? (data.result.aborted ? '接力中止' : '全员接力成功！')
+    : data.status === 'paused' ? '接力暂停' : mine ? '轮到你击掌' : '等待 ' + current.nickname
+  const meter = document.querySelector('#meter')
+  meter.replaceChildren()
+  for (let i = 0; i < p.total; i++) meter.appendChild(document.createElement('i')).className = i < p.count ? 'passed' : ''
+  button.disabled = !mine || data.status !== 'playing' || data.pending
+  button.textContent = button.disabled ? '已完成 ' + (p.count || 0) + ' 棒' : '击掌，传给下一位'
+  tick()
+})
+setInterval(tick, 500)
+button.onclick = () => {
+  if (button.disabled) return
+  const action = {kind:'play',matchId:view.matchId,phaseId:view.phaseId,type:'tap',params:{}}
+  if (window.GameBridge) GameBridge.postMessage(JSON.stringify(action))
+  else parent.postMessage(action, '*')
+}
+</script>
+</html>

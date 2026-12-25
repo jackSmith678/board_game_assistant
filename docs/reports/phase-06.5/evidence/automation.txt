@@ -1,0 +1,71 @@
+2026-12-24  main 921c568 + 工作区变更  App 0.6.5+8
+以下为本机成功复测的输出摘录，退出码均为 0。测试夹具和临时证书环境的前期问题见 TEST_REPORT.md。
+
+B  ./tool/build.sh all
+ℹ tests 40
+ℹ pass 40
+ℹ fail 0
+ℹ skipped 0
+Offline player assets: cards-CVf5dRGw.svg, dice-BYt4tJEd.svg, index-BeIdL5Du.css, index-CyVtjpdn.js, index.html
+Formatted 63 files (0 changed) in 0.24 seconds.
+No issues found! (ran in 4.5s)
+00:00 +30: All tests passed!
+Ran 3 tests in 0.005s
+OK
+00:03 +55: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (61.0MB)
+app-release.apk: 5 embedded files match dist byte for byte
+app-release.apk: signed example ZIPs match source byte for byte
+Xcode build done.                                           25.5s
+✓ Built build/ios/iphoneos/Runner.app (21.0MB)
+Runner.app: 5 embedded files match dist byte for byte
+Runner.app: signed example ZIPs match source byte for byte
+
+样例文件 SHA-256
+79f6a23aada09f0a5535610a4d2ad51943550cc63a9c93f273cee8cb62253145  apps/host_app/assets/examples/relay.zip
+f5adf6ace41f0896bdd299d71b7cc2b5cdc3c375dc05cdd9a96bd42a35e29bd7  games/relay-1.0.1.zip
+
+A、I  在 apps/host_app 运行，设备标识以占位符代替。
+runtime 与 undercover 批次使用 --dart-define="RELAY_UPDATE=$(openssl base64 -A -in ../../games/relay-1.0.1.zip)"，仅 runtime 读取。
+
+Android API 37 模拟器
+flutter test --no-pub integration_test/runtime_test.dart -d 设备ID -r expanded
+00:00 +0: QuickJS isolates state, blocks fetch, interrupts loops and still runs the next command
+00:00 +1: signed game survives restart, plays through the room, isolates assets and preserves v1 backup
+00:03 +2: failed install is atomic, rollback survives reopen and damaged versions fall back
+00:06 +3: native WebView renders the shared HTML and only plays for a participating host
+00:10 +4: All tests passed!
+flutter test --no-pub integration_test/library_test.dart -d 设备ID -r expanded
+00:00 +0: empty database, file restore, atomic import, history privacy, duplicate and write error
+00:00 +1: v1 migration preserves content and settings, repeat open, block future versions
+00:00 +2: migration error rolls back schema and version
+00:01 +3: All tests passed!
+flutter test --no-pub integration_test/undercover_test.dart -d 设备ID -r expanded
+00:00 +0: both installed games finish and reset in each host mode
+01:24 +1: All tests passed!
+
+iOS 27.0 模拟器
+flutter test --no-pub integration_test/runtime_test.dart -d 设备ID -r expanded
+00:00 +0: QuickJS isolates state, blocks fetch, interrupts loops and still runs the next command
+00:00 +1: signed game survives restart, plays through the room, isolates assets and preserves v1 backup
+00:00 +2: failed install is atomic, rollback survives reopen and damaged versions fall back
+00:00 +3: native WebView renders the shared HTML and only plays for a participating host
+00:03 +4: All tests passed!
+flutter test --no-pub integration_test/library_test.dart -d 设备ID -r expanded
+00:00 +0: empty database, file restore, atomic import, history privacy, duplicate and write error
+00:00 +1: v1 migration preserves content and settings, repeat open, block future versions
+00:00 +2: migration error rolls back schema and version
+00:00 +3: All tests passed!
+flutter test --no-pub integration_test/undercover_test.dart -d 设备ID -r expanded
+00:00 +0: both installed games finish and reset in each host mode
+00:54 +1: All tests passed!
+
+W  临时 Flutter 房间服务 + Playwright Chrome，两个独立页面，回环网络。
+PASS isolated frames, no access to parent storage, pause, resume, own turn restored and shared result
+PASS lobby reset, narrow layout. external=0 errors=0
+00:04 +1: All tests passed!
+
+T  临时回环 HTTPS 服务器，独立测试证书信任环境。
+PASS move rejected
+PASS large rejected
+PASS local TLS direct signed update 1.0.1

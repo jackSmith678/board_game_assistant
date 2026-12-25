@@ -92,6 +92,12 @@
 
 阶段 05 继续使用协议 v1。`game.action` 的 `actionType` 为 `describe`、`vote` 或 `abstain`，参数和状态字段见[规则](GAME_RULES/UNDERCOVER.md)。投票期间其他人提交只推进房间版本，同一投票阶段保留 `phaseId` 和截止时间。加投会换发新阶段标识。客户端用信封 `timestamp` 估计与房主的时钟差，仅供倒计时显示。`serverOffsetMs` 是浏览器本地计算值，不上行。
 
+## 「五题小赛」快照
+
+阶段 06 使用 `gameId=quiz_original`。在 `question` 阶段通过 `game.action` 提交 `actionType=answer`，`params` 只含整数 `index`（0 至 3）。每人一次，后续提交不延长截止时间。进入揭晓或新题时更换 `phaseId`。`publicState` 包含题号、总数、题目、选项、已提交人数和已结算积分。仅在 `reveal` 或正常终局返回 `correctIndex`。`privateState.selected` 只回给本人，未选时为 null。主持视图仅有参赛人数。
+
+`finished` 的 `result` 仅报告正常结算的 `best`、`winnerIds` 及原因，或中止的 `winner=aborted` 和原因。退出者从积分榜和最终名单中移除。规则详见[五题小赛](GAME_RULES/QUIZ.md)。
+
 ## 消息顺序与恢复
 
 1. 阶段 02 实现 session.hello、session.accepted、player.ready、room.action_result、room.snapshot、session.error、session.ended 和 room.closed。阶段 03 实现自动恢复、心跳和缺口同步，阶段 04 接入通用引擎。验证插件只用于测试，数字竞猜暂缓。
@@ -99,3 +105,7 @@
 3. v1 基线使用完整快照。独立视图消息用于同版本补充，只接受当前房间、对局、阶段和已应用版本一致的消息。更高版本先发 room.sync，忽略旧版本。不得拼接跨版本视图。
 4. 重连沿用同一 sessionId 和去重记录。新连接鉴权成功后替换旧连接，旧连接收到 SESSION_REPLACED 后清除本地凭证且不再自动重连。忽略非活动 connectionId 的迟到回调。
 5. 请求超时仅可用原 requestId 重试相同操作。并发重复请求共用首次结果。跨局旧动作必须拒绝，已处理操作只回送历史结果。关房、撤销或过期后不再对外返回缓存结果。
+
+## 0.6.5 游戏包兼容
+
+仍使用协议 v1。独立游戏 ID 使用点分名称，浏览器外壳加载 /game/index.html。页面的 play 消息经[桥接验证](GAME_PACKAGE_SPEC.md)后转为 game.action，页面本身不持有 WebSocket、requestId、sessionToken 或管理权。房主参与时以本机席位调用 hostPlay。room.snapshot 仍按接收者生成，页面只接收裁剪后的字段，断线重连以最新快照重建。

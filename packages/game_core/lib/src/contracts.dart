@@ -10,6 +10,12 @@ final class GameError implements Exception {
   final String code;
 }
 
+final class ChoiceOption {
+  const ChoiceOption(this.label, this.choices);
+  final String label;
+  final Map<String, String> choices;
+}
+
 final class GameMetadata {
   const GameMetadata({
     required this.id,
@@ -21,6 +27,8 @@ final class GameMetadata {
     required this.category,
     required this.source,
     this.api = 1,
+    this.rules = '',
+    this.options = const {},
     this.contentVersion = '1.0.0',
     this.defaults = const {},
     this.assets = const {},
@@ -29,7 +37,34 @@ final class GameMetadata {
   });
   final String id, version, name, category, source, contentVersion;
   final int min, max, minutes, api;
+  final String rules;
+  final Map<String, ChoiceOption> options;
   final Fields defaults;
+  Fields get manifest => {
+    'gameId': id,
+    'gameVersion': version,
+    'contentVersion': contentVersion,
+    'api': api,
+    'name': name,
+    'category': category,
+    'source': source,
+    'rules': rules,
+    'minPlayers': min,
+    'maxPlayers': max,
+    'minutes': minutes,
+    'modes': modes.map((m) => m.name).toList(),
+    'reconnect': reconnect,
+    'assets': assets.toList(),
+    'defaults': defaults,
+    'options': {
+      for (final e in options.entries)
+        e.key: {
+          'type': 'choice',
+          'label': e.value.label,
+          'choices': e.value.choices,
+        },
+    },
+  };
   final Set<String> assets;
   final Set<HostMode> modes;
   final bool reconnect;

@@ -1,0 +1,70 @@
+2026-12-24  main 921c568 + 工作区变更  0.6.0+7
+本地执行记录节选。以下为修正后各次命令的成功输出，退出码均为 0。首次测试脚本冲突见 TEST_REPORT.md。
+
+./tool/build.sh all
+✔ only a connected unanswered seat can submit in a question phase (0.330209ms)
+✔ ranking uses only active server scores, including ties (0.325666ms)
+ℹ tests 38
+ℹ pass 38
+ℹ fail 0
+ℹ skipped 0
+Offline player assets: cards-CVf5dRGw.svg, dice-BYt4tJEd.svg, index-6cP2mvxM.css, index-B7ubnDmZ.js, index.html
+Formatted 50 files (0 changed) in 0.13 seconds.
+No issues found! (ran in 3.7s)
+00:00 +27: All tests passed!
+Ran 2 tests in 0.003s
+OK
+00:03 +50: All tests passed!
+✓ Built build/app/outputs/flutter-apk/app-release.apk (53.8MB)
+app-release.apk: 5 embedded files match dist byte for byte
+✓ Built build/ios/iphoneos/Runner.app (18.0MB)
+Runner.app: 5 embedded files match dist byte for byte
+
+dart test -r expanded -j 1 test/quiz_test.dart test/content_test.dart
+00:00 +0: loading test/quiz_test.dart
+00:00 +0: test/quiz_test.dart: catalog projects manifests, rejects disabled versions and exposes options
+00:00 +1: test/quiz_test.dart: five distinct questions, correct scoring and ties in both modes at either seat limit
+00:00 +2: test/quiz_test.dart: one private answer per player, no early key, deadline fixed and stale actions rejected
+00:00 +3: test/quiz_test.dart: exits unfreeze answer collection, remove scores, leave one eligible player and abort when empty
+00:00 +4: loading test/content_test.dart
+00:00 +4: test/content_test.dart: both documented JSON examples can be installed as content
+00:00 +5: test/content_test.dart: round trip original content, attach to selected game, keep earlier versions immutable
+00:00 +6: test/content_test.dart: reject mismatches, malformed records and reversed duplicate pairs with a useful row number
+00:00 +7: All tests passed!
+
+apps/host_app  flutter test --no-pub -r expanded test/pack_editor_test.dart
+00:00 +0: edit and validate a quiz_original row without changing the previous pack
+00:00 +1: edit and validate a undercover_original row without changing the previous pack
+00:01 +2: All tests passed!
+
+Chrome 158.0.8127.108  3 个独立会话，通过临时 Playwright 脚本访问实际打包页面和回环房主服务
+PASS pause, own selection restored, no answer key or peer choices
+PASS five questions, revealed answers and all scoreboards agree
+PASS lobby reset, narrow layout. external=0 errors=0
+00:24 +1: All tests passed!
+
+模拟器独立副本，PATH 无 node、pnpm，源码副本无 node_modules 和 dist
+flutter pub get --offline --enforce-lockfile
+
+iPhone 18 Pro  iOS 27.0 Simulator
+flutter test --no-pub integration_test/library_test.dart -d DEVICE_ID -r expanded
+00:00 +0: empty database, file restore, atomic import, history privacy, duplicate and write error
+00:00 +1: v1 migration preserves content and settings, repeat open, block future versions
+00:00 +2: migration error rolls back schema and version
+00:00 +3: All tests passed!
+flutter test --no-pub integration_test/undercover_test.dart -d DEVICE_ID -r expanded
+00:00 +0: both installed games finish and reset in each host mode
+00:57 +1: All tests passed!
+
+Medium Phone  Android API 37.0 Emulator
+flutter test --no-pub integration_test/library_test.dart -d DEVICE_ID -r expanded
+00:00 +0: empty database, file restore, atomic import, history privacy, duplicate and write error
+00:00 +1: v1 migration preserves content and settings, repeat open, block future versions
+00:00 +2: migration error rolls back schema and version
+00:00 +3: All tests passed!
+flutter test --no-pub integration_test/undercover_test.dart -d DEVICE_ID -r expanded
+00:00 +0: both installed games finish and reset in each host mode
+00:57 +1: All tests passed!
+
+git diff --exit-code 921c568 -- apps/host_app/lib/domain/room_coordinator.dart apps/host_app/lib/infrastructure/socket_gateway.dart apps/player_web/src/realtime.ts packages/game_core/lib/src/coordinator.dart
+上述文件无差异。

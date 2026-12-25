@@ -1,4 +1,4 @@
-"""Compare Vite output with the files shipped by the platform build."""
+"""Compare the player bundle and signed examples with the platform build."""
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -11,8 +11,8 @@ def directory_files(folder):
     }
 
 
-def read_assets(artifact):
-    folder = "flutter_assets/assets/player_web/"
+def read_assets(artifact, group="player_web"):
+    folder = f"flutter_assets/assets/{group}/"
     if artifact.suffix == ".apk":
         prefix = "assets/" + folder
         with ZipFile(artifact) as archive:
@@ -24,18 +24,25 @@ def read_assets(artifact):
     return directory_files(artifact / "Frameworks/App.framework" / folder)
 
 
-def verify(dist, actual):
+def verify(dist, actual, entry="index.html"):
     expected = directory_files(dist)
-    if not expected.get("index.html"):
-        raise ValueError("Missing player entry")
+    if not expected.get(entry):
+        raise ValueError(f"Missing {entry} in {dist}")
     changed = sorted(key for key in actual.keys() | expected.keys()
                      if actual.get(key) != expected.get(key))
     if changed:
-        raise ValueError(f"Player files differ from dist: {changed}")
+        raise ValueError(f"Embedded files differ from {dist}: {changed}")
+
+
+def verify_examples(source, artifact):
+    verify(source, read_assets(artifact, "examples"), "relay.zip")
 
 
 if __name__ == "__main__":
     build = Path(sys.argv[1])
     assets = read_assets(build)
-    verify(Path(__file__).resolve().parents[1] / "apps/player_web/dist", assets)
+    apps = Path(__file__).resolve().parents[1] / "apps"
+    verify(apps / "player_web/dist", assets)
+    verify_examples(apps / "host_app/assets/examples", build)
     print(f"{build.name}: {len(assets)} embedded files match dist byte for byte")
+    print(f"{build.name}: signed example ZIPs match source byte for byte")

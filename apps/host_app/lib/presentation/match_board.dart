@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:game_core/game_core.dart';
 import 'package:game_protocol/game_protocol.dart';
 
+import 'package_board.dart';
+
+part 'quiz_panel.dart';
+
 const _ink = Color(0xff123f38);
 const _gold = Color(0xffffdf91);
 const _muted = Color(0xff506d63);
@@ -64,6 +68,8 @@ class CardMark extends CustomPainter {
 class MatchBoard extends StatefulWidget {
   const MatchBoard({
     super.key,
+    this.gameHtml,
+    this.me,
     required this.snapshot,
     required this.onPlay,
     required this.onPause,
@@ -71,6 +77,7 @@ class MatchBoard extends StatefulWidget {
     required this.onFinish,
     required this.onReturn,
   });
+  final String? gameHtml, me;
   final Json snapshot;
   final ValueChanged<Play> onPlay;
   final VoidCallback onPause, onResume, onFinish, onReturn;
@@ -375,12 +382,25 @@ class _MatchBoardState extends State<MatchBoard> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final result = snap['result'] as Json?;
+    final html = widget.gameHtml;
+    final quiz = snap['gameId'] == 'quiz_original';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _banner(),
+        if (html != null)
+          PackageBoard(
+            key: ValueKey(snap['matchId']),
+            html: html,
+            snapshot: snap,
+            me: widget.me,
+            onPlay: widget.onPlay,
+          )
+        else if (quiz)
+          _QuizPanel(snapshot: snap, onPlay: _send)
+        else
+          _banner(),
         if (finished) ...[
-          if (result?['spyId'] != null)
+          if (html == null && result?['spyId'] != null)
             _panel([
               const Text('揭晓暗号', style: _title),
               _space,
@@ -418,10 +438,10 @@ class _MatchBoardState extends State<MatchBoard> with WidgetsBindingObserver {
             ],
           ),
           _space,
-          if (!paused && card != null) ...[
+          if (html == null && !quiz && !paused && card != null) ...[
             _myCard(),
             _action(),
-          ] else if (!paused)
+          ] else if (html == null && !quiz && !paused)
             _panel([
               Text(
                 snap['hostMode'] == 'spectator'
@@ -431,8 +451,14 @@ class _MatchBoardState extends State<MatchBoard> with WidgetsBindingObserver {
               ),
             ]),
         ],
-        _roster(),
-        if ((board['tallies'] as List).isNotEmpty) _history(),
+        if (html != null)
+          const SizedBox(height: 12)
+        else if (quiz)
+          _QuizScores(board: board, name: name)
+        else ...[
+          _roster(),
+          if ((board['tallies'] as List).isNotEmpty) _history(),
+        ],
       ],
     );
   }

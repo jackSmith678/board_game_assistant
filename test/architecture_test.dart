@@ -10,6 +10,7 @@ void main() {
         loadYaml(File('pubspec.yaml').readAsStringSync())['workspace'] as List;
     const names = {
       'game_core',
+      'game_runtime',
       'game_plugins',
       'game_common',
       'game_models',

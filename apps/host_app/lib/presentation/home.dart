@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_common/game_common.dart';
 import 'package:game_models/game_models.dart';
-import 'package:game_plugins/game_plugins.dart';
+
+import 'library_page.dart';
+
 import 'package:game_protocol/game_protocol.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -50,7 +52,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final host = HostController();
   HostMode mode = HostMode.player;
   int capacity = 6;
-  String _theme = 'all';
+  final _options = <String, Object?>{};
+  bool _loadingGames = true;
   bool _busy = false, _invalidBundle = false, _probing = false;
   int? _count;
   String? _permission;
@@ -60,6 +63,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _run();
+    host.initialize().then((_) {
+      if (mounted) setState(() => _loadingGames = false);
+    });
   }
 
   @override
@@ -248,6 +254,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         ],
                       ),
                       _gap,
+                      if (host.storageNotice != null) ...[
+                        Text(host.storageNotice!, style: _caption),
+                        _gap,
+                      ],
                       if (host.problem != null) ...[
                         Semantics(
                           liveRegion: true,
@@ -260,6 +270,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       else if (matchId != null)
                         MatchBoard(
                           snapshot: view!,
+                          gameHtml: server.gameHtml,
+                          me: server.room.hostPlayerId,
                           onPlay: (action) => _act(
                             () => server.hostPlay(
                               matchId,
@@ -273,7 +285,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           onFinish: () async {
                             if (await _confirm(
                                   '结束本局？',
-                                  '本局将中止，保留房间，不公布暗号或身份。',
+                                  '本局将中止，保留房间，不公布尚未揭晓的答案。',
                                   '确认结束',
                                 ) &&
                                 mounted &&
@@ -320,7 +332,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     },
   );
   List<Widget> _setup() {
-    final enabled = !host.busy && !_busy && _count != null;
+    final enabled = !host.busy && !_busy && !_loadingGames && _count != null;
+    final game = host.library.current.metadata;
     return [
       _panel([
         const Text(
@@ -332,9 +345,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 5),
-        const Text(
-          '词间暗号  ·  3 至 10 人  ·  扫码入座',
-          style: TextStyle(color: Color(0xffd3ebe3), height: 1.6),
+        Text(
+          '${game.name}  ·  ${game.min} 至 ${game.max} 人  ·  扫码入座',
+          style: const TextStyle(color: Color(0xffd3ebe3), height: 1.6),
         ),
         _gap,
         Row(
@@ -366,6 +379,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
       ], dark: true),
       _gap,
+      if (_count == null)
+        TextButton(
+          onPressed: _busy || host.busy ? null : _run,
+          child: const Text('重新检查'),
+        ),
       _panel([
         const Text('我的身份', style: _heading),
         _gap,
@@ -407,20 +425,67 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
       ]),
       _gap,
+      _panel([
+        const Text('选择游戏', style: _heading),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final g in host.library.games.where((g) => g.enabled))
+              ChoiceChip(
+                label: Text(g.metadata.name),
+                selected: game.id == g.metadata.id,
+                onSelected: host.busy || _loadingGames
+                    ? null
+                    : (_) => _selectGame(g.metadata.id),
+              ),
+          ],
+        ),
+        Text('${game.category} · 约 ${game.minutes} 分钟', style: _caption),
+        TextButton.icon(
+          icon: const Icon(Icons.auto_stories_outlined),
+          label: const Text('游戏详情、内容与历史'),
+          onPressed: host.busy || _loadingGames
+              ? null
+              : () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => LibraryPage(library: host.library),
+                    ),
+                  );
+                  if (mounted) setState(_options.clear);
+                },
+        ),
+      ]),
+      _gap,
       _primary(
         host.busy ? '正在创建…' : '创建房间',
         enabled ? () => host.create(mode, capacity) : null,
       ),
-      TextButton(
-        onPressed: _busy || host.busy ? null : _run,
-        child: Text(_count == null ? '重新检查' : '检查玩家页面'),
-      ),
-      if (capacity < 3) const Text('2 席只能使用大厅。词间暗号至少需要 3 席。', style: _caption),
+      if (_count != null)
+        TextButton(
+          onPressed: _busy || host.busy ? null : _run,
+          child: const Text('检查玩家页面'),
+        ),
+      if (capacity < game.min)
+        Text('当前席位只能使用大厅。${game.name}至少需要 ${game.min} 席。', style: _caption),
       Text('等待大厅  ·  协议 v${widget.protocol}  ·  支持断线后自动恢复', style: _caption),
     ];
   }
 
+  Future<void> _selectGame(String id) async {
+    setState(() => _loadingGames = true);
+    try {
+      await host.library.select(id);
+      _options.clear();
+    } catch (_) {
+      _notice('切换失败，请检查本地存储。');
+    } finally {
+      if (mounted) setState(() => _loadingGames = false);
+    }
+  }
+
   List<Widget> _lobby(LobbyServer server) {
+    final game = host.library.current.metadata;
     final room = server.room;
     final player = room.mode == HostMode.player;
     final seats = room.players;
@@ -599,50 +664,62 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ]),
       _gap,
       _panel([
-        const Row(
+        Row(
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('词间暗号', style: _heading),
-                  Text('3 至 10 人 · 1 名卧底', style: _caption),
+                  Text(game.name, style: _heading),
+                  Text(
+                    '${game.min} 至 ${game.max} 人 · ${game.category}',
+                    style: _caption,
+                  ),
                 ],
               ),
             ),
-            CustomPaint(size: Size(72, 62), painter: CardMark()),
+            if (server.gameHtml != null)
+              const Icon(Icons.extension_outlined, size: 48, color: _green)
+            else if (game.id == 'undercover_original')
+              const CustomPaint(size: Size(72, 62), painter: CardMark())
+            else
+              const Icon(Icons.quiz_outlined, size: 48, color: _green),
           ],
         ),
         _gap,
-        const Text('每人轮流描述 45 秒，匿名投票 30 秒。平票加投一次，再平或全弃票则平局。', style: _caption),
-        const Text('找出卧底，普通方获胜。卧底坚持到只剩一名普通玩家就获胜。', style: _caption),
+        Text(game.rules, style: _caption),
         _gap,
-        const Text('选择词库', style: _heading),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final item in Undercover.themes.entries)
-              ChoiceChip(
-                label: Text(item.value),
-                selected: _theme == item.key,
-                onSelected: (_) => setState(() => _theme = item.key),
-              ),
-          ],
-        ),
-        _gap,
+        for (final option in game.options.entries) ...[
+          Text(option.value.label, style: _heading),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final item in option.value.choices.entries)
+                ChoiceChip(
+                  label: Text(item.value),
+                  selected:
+                      (_options[option.key] ?? game.defaults[option.key]) ==
+                      item.key,
+                  onSelected: (_) =>
+                      setState(() => _options[option.key] = item.key),
+                ),
+            ],
+          ),
+          _gap,
+        ],
         _primary(
           '开始游戏',
           room.canStart
-              ? () => _act(() => server.startGame(options: {'theme': _theme}))
+              ? () => _act(() => server.startGame(options: _options))
               : null,
         ),
         const SizedBox(height: 8),
         Text(
           room.canStart
               ? '全部就绪，开局后将锁定本局名单。'
-              : room.capacity < 3
-              ? '本房间仅有 2 席，请重新创建至少 3 席的房间。'
-              : '至少 3 人入座，所有人在线并准备后即可开始。',
+              : room.capacity < game.min
+              ? '本房间席位不足，请重新创建至少 ${game.min} 席的房间。'
+              : '至少 ${game.min} 人入座，所有人在线并准备后即可开始。',
           style: _caption,
         ),
       ]),

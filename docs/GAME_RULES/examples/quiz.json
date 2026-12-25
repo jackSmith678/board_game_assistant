@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "gameId": "quiz_original",
+  "gameVersion": "1.0.0",
+  "license": "同桌原创测试题",
+  "items": [
+    {"prompt":"一周几天？","choices":["五","六","七","八"],"answer":2},
+    {"prompt":"哪个是偶数？","choices":["三","六","九","十一"],"answer":1},
+    {"prompt":"十的两倍是多少？","choices":["二十","三十","四十","五十"],"answer":0},
+    {"prompt":"半小时有多少分钟？","choices":["十","二十","四十","三十"],"answer":3},
+    {"prompt":"三角形有几条边？","choices":["一","二","三","四"],"answer":2}
+  ]
+}

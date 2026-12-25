@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { countdown, myCard, canDescribe } from '../src/undercover.ts'
+import { countdown } from '../src/countdown.ts'
+import { myCard, canDescribe } from '../src/undercover.ts'
 
 const snapshot = {
   status: 'playing',

@@ -1,0 +1,12 @@
+{
+  "id": "demo.relay",
+  "name": "击掌接力",
+  "author": "同桌 · SDK 示例",
+  "description": "按座次依次击掌。全员接力成功即完成挑战。每棒 20 秒，超时或有人退出则中止。",
+  "version": "1.0.0",
+  "sdkVersion": "1.0",
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "minutes": 2,
+  "entry": { "server": "server/main.js", "web": "web/index.html" }
+}

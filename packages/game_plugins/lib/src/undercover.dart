@@ -56,7 +56,9 @@ final class UndercoverState {
 }
 
 final class Undercover implements GamePlugin<UndercoverState> {
-  const Undercover();
+  const Undercover({this.pairs = wordPairs, this.contentVersion = '1.0.0'});
+  final Map<String, List<(String, String)>> pairs;
+  final String contentVersion;
   static const themes = {
     'all': '随机混合',
     'daily': '生活好物',
@@ -65,7 +67,10 @@ final class Undercover implements GamePlugin<UndercoverState> {
   };
 
   @override
-  GameMetadata get metadata => const GameMetadata(
+  GameMetadata get metadata => GameMetadata(
+    contentVersion: contentVersion,
+    rules: '1 名卧底，其他人拿到相同的词。轮流描述 45 秒，匿名投票 30 秒。平票加投一次，再平或全弃票则平局。找出卧底，普通方获胜。卧底坚持到只剩一名普通玩家就获胜。',
+    options: const {'theme': ChoiceOption('选择词库', themes)},
     id: 'undercover_original',
     name: '词间暗号',
     version: '1.0.0',
@@ -74,7 +79,7 @@ final class Undercover implements GamePlugin<UndercoverState> {
     minutes: 12,
     category: '语言推理',
     source: '同桌原创',
-    defaults: {'theme': 'all'},
+    defaults: const {'theme': 'all'},
   );
 
   @override
@@ -99,8 +104,8 @@ final class Undercover implements GamePlugin<UndercoverState> {
   UndercoverState createInitialState(GameSetup setup) {
     final theme = setup.options['theme'];
     final pool = theme == 'all'
-        ? wordPairs.values.expand((pairs) => pairs).toList()
-        : wordPairs[theme]!;
+        ? pairs.values.expand((items) => items).toList()
+        : pairs[theme]!;
     final (a, b) = pool[setup.random.nextInt(pool.length)];
     final flip = setup.random.nextBool();
     final ids = List<String>.unmodifiable(setup.players.map((p) => p.id));

@@ -27,7 +27,7 @@ fi
 (cd apps/host_app && flutter pub get --enforce-lockfile)
 if [ "$target" = prepare ]; then exit 0; fi
 
-dart format --output=none --set-exit-if-changed test packages \
+dart format --output=none --set-exit-if-changed test packages tool/package_game.dart \
   apps/host_app/lib apps/host_app/test apps/host_app/integration_test
 flutter analyze --no-pub
 dart test --reporter expanded

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "gameId": "undercover_original",
+  "gameVersion": "1.0.0",
+  "license": "同桌原创测试词对",
+  "items": [
+    {"theme":"daily","words":["背包","提包"]},
+    {"theme":"food","words":["煎饼","烙饼"]},
+    {"theme":"outside","words":["长椅","石凳"]}
+  ]
+}

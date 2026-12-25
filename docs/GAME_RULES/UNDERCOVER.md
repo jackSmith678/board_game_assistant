@@ -35,3 +35,7 @@
 - `result` 的 `winner` 为 `civilian`、`spy`、`draw` 或 `aborted`。原因 `reason` 分别对应 `found`、`parity`、`tie` 或 `abstained`、`host` 或 `empty`。正常结算另含 `spyId`、`commonWord`、`spyWord` 和 `tallies`。
 
 [规则测试](../../test/undercover_test.dart) · [双模式联机测试](../../apps/host_app/test/undercover_server_test.dart) · [真机验收](../reports/phase-05/TEST_REPORT.md)
+
+## 运行时迁移
+
+[阶段 06.5](../PHASES/PHASE_06_5_GAME_RUNTIME.md) 保留本规则版本、内容格式、离线计时及两种房主权限。当前生产入口仍使用阶段 06 的实现，切换至游戏包前逐项进行等价回归。

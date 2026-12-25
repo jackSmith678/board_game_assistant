@@ -15,7 +15,8 @@ import 'socket_gateway.dart';
 import 'wire.dart';
 
 final class LobbyServer {
-  LobbyServer(this.room, this.assets, {required this.onChanged});
+  LobbyServer(this.room, this.assets, {required this.onChanged, this.gameHtml});
+  final String? gameHtml;
   final RoomCoordinator room;
   final AssetWebHost assets;
   final void Function() onChanged;
@@ -109,6 +110,24 @@ final class LobbyServer {
   }
 
   Response _static(Request req) {
+    if (req.url.pathSegments.firstOrNull == 'game') {
+      if (gameHtml == null ||
+          req.method != 'GET' ||
+          req.url.path != 'game/index.html' ||
+          req.url.hasQuery) {
+        return Response.notFound('');
+      }
+      return Response.ok(
+        gameHtml,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'referrer-policy': 'no-referrer',
+          'x-content-type-options': 'nosniff',
+          'content-security-policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+        },
+      );
+    }
     final response = assets.handle(req);
     if (response.mimeType != 'text/html') return response;
     // LocalHttpServer has already checked Host against the active IPs and port.
@@ -206,7 +225,7 @@ final class LobbyServer {
         room.session(key);
         return ok({
           'protocolVersion': protocolVersion,
-          'assetVersion': '0.5.0',
+          'assetVersion': '0.6.5',
           ...room.config.timing,
         });
       }

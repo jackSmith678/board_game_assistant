@@ -41,9 +41,3 @@ export function myCard(s: Snapshot, connected: boolean): Card | null {
 export function canDescribe(card: Card | null, text: string) {
   return !!card?.actions.includes('describe') && !!text.trim() && Array.from(text).length <= 80
 }
-
-export function countdown(s: Snapshot, now: number) {
-  const left =
-    s.status === 'paused' ? (s.remainingMs ?? 0) : (s.deadline ?? 0) - now - (s.serverOffsetMs ?? 0)
-  return Math.max(0, Math.ceil(left / 1000))
-}

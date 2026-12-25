@@ -1,12 +1,19 @@
 name: host_app
 description: Offline board game host for Android and iOS.
 publish_to: none
-version: 0.5.0+6
+version: 0.6.5+8
 resolution: workspace
 environment:
   sdk: ^3.13.0
 
 dependencies:
+  archive: 4.7.0
+  cryptography: ^2.9.0
+  flutter_qjs_next: 2.2.1
+  webview_flutter: 4.14.1
+  game_runtime: ^0.1.0
+  sqflite: ^2.4.6
+  file_picker: ^12.3.0
   game_core: ^0.1.0
   game_plugins: ^0.1.0
   flutter:
@@ -33,5 +40,6 @@ flutter:
   uses-material-design: true
   assets:
     # A missing directory alone only produces a warning in some Flutter builds.
+    - assets/examples/relay.zip
     - assets/player_web/index.html
     - assets/player_web/

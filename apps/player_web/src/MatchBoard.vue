@@ -2,7 +2,8 @@
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import type { Snapshot } from './lobby'
 import { avatars } from './lobby'
-import { canDescribe, countdown, myCard } from './undercover'
+import { countdown } from './countdown'
+import { canDescribe, myCard } from './undercover'
 import type { Outcome, PublicBoard } from './undercover'
 
 const props = defineProps<{

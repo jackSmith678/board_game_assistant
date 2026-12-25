@@ -10,7 +10,8 @@
 | [03 实时通信与断线恢复](../PHASES/PHASE_03_REALTIME.md) | 待验收 | 2026-12-23 | | 项目负责人 | [阶段报告](phase-03/PHASE_REPORT.md) · [测试与真机清单](phase-03/TEST_REPORT.md)，0.3.1 支持锁屏或离线 2 小时后恢复，待双端真机确认 |
 | [04 通用游戏引擎](../PHASES/PHASE_04_GAME_ENGINE.md) | 进行中 | 2026-12-24 | | 项目负责人 | [阶段报告](phase-04/PHASE_REPORT.md) · [测试记录](phase-04/TEST_REPORT.md)，通用引擎已实现，按负责人选择暂缓数字竞猜，继续阶段 05 |
 | [05 首款正式游戏](../PHASES/PHASE_05_FIRST_GAME.md) | 待验收 | 2026-12-24 | | 项目负责人 | [阶段报告](phase-05/PHASE_REPORT.md) · [实测和验收清单](phase-05/TEST_REPORT.md)，0.5.0 已实现「词间暗号」，待两种模式真机验证 |
-| [06 游戏平台与内容管理](../PHASES/PHASE_06_GAME_PLATFORM.md) | 未开始 | | | | |
+| [06 游戏平台与内容管理](../PHASES/PHASE_06_GAME_PLATFORM.md) | 待验收 | 2026-12-24 | | 项目负责人 | [阶段报告](phase-06/PHASE_REPORT.md) · [实测和验收清单](phase-06/TEST_REPORT.md)，0.6.0 接入「五题小赛」和 SQLite 资料库 |
+| [06.5 运行时游戏包与架构分离](../PHASES/PHASE_06_5_GAME_RUNTIME.md) | 进行中 | 2026-12-24 | | 项目负责人 | [阶段报告](phase-06.5/PHASE_REPORT.md) · [测试记录](phase-06.5/TEST_REPORT.md)。方案 B 首批接入签名 ZIP 与独立样例，两款正式游戏迁移及真机验证待完成 |
 | [07 双端界面与交互体验](../PHASES/PHASE_07_UI_UX.md) | 未开始 | | | | |
 | [08 稳定性安全与兼容性](../PHASES/PHASE_08_QUALITY.md) | 未开始 | | | | |
 | [09 发布与交付](../PHASES/PHASE_09_RELEASE.md) | 未开始 | | | | |

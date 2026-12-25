@@ -5,11 +5,15 @@ environment:
 workspace:
   - apps/host_app
   - packages/game_common
+  - packages/game_runtime
   - packages/game_core
   - packages/game_models
   - packages/game_plugins
   - packages/game_protocol
 dev_dependencies:
+  archive: 4.7.0
+  cryptography: ^2.9.0
+  game_runtime: ^0.1.0
   game_core: ^0.1.0
   game_plugins: ^0.1.0
   game_common: ^0.1.0

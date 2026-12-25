@@ -3,13 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:game_models/game_models.dart';
-import 'package:game_plugins/game_plugins.dart';
 import 'package:game_common/game_common.dart';
+import 'package:game_models/game_models.dart';
 
 import '../domain/room_coordinator.dart';
 import '../infrastructure/asset_web_host.dart';
 import '../infrastructure/lobby_server.dart';
+import '../infrastructure/local_library.dart';
 import '../infrastructure/network_addresses.dart';
 
 const _device = MethodChannel('host_app/device');
@@ -35,6 +35,57 @@ class HostController extends ChangeNotifier {
   final Future<void> Function(bool) awake;
   final Future<AssetWebHost> Function() load;
   LobbyServer? server;
+  LocalLibrary library = LocalLibrary.builtin();
+  String? storageNotice;
+  String? _lastSaved;
+  int _created = 0, _started = 0;
+  String _historyRoom = '';
+  Future<void> _saving = Future.value();
+
+  Future<void> initialize() async {
+    try {
+      final opened = await LocalLibrary.open();
+      if (_disposed) {
+        await opened.close();
+        return;
+      }
+      library = opened;
+      if (opened.damagedPackages) storageNotice = '部分游戏包校验失败，已跳过损坏版本。请重新导入。';
+    } on FormatException catch (e) {
+      storageNotice = '${e.message}。暂用内置游戏，无法保存更改和历史。';
+    } catch (_) {
+      storageNotice = '资料库不可用。暂用内置游戏，无法保存更改和历史。';
+    }
+    _notify();
+  }
+
+  void _roomChanged() {
+    if (_disposed) return;
+    final room = server?.room;
+    if (room != null && library.persistent) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (room.status == RoomStatus.waiting) {
+        _started = 0;
+      } else if (room.status == RoomStatus.playing && _started == 0) {
+        _started = now;
+      } else if (room.status == RoomStatus.finished) {
+        final snap = room.hostSnapshot();
+        final match = snap['matchId'] as String;
+        if (_lastSaved != match) {
+          _lastSaved = match;
+          final roomKey = _historyRoom, created = _created, started = _started;
+          _saving = _saving
+              .then((_) => library.record(snap, roomKey, created, started, now))
+              .catchError((Object _) {
+                storageNotice = '本局历史未保存，结算结果仍然有效。请检查可用空间。';
+                _notify();
+              });
+        }
+      }
+    }
+    _notify();
+  }
+
   Timer? _monitor;
   bool _disposed = false, _refreshing = false;
   bool busy = false;
@@ -70,18 +121,22 @@ class HostController extends ChangeNotifier {
         RoomCoordinator(
           mode: mode,
           capacity: capacity,
-          game: GameRegistry().register(const Undercover()),
+          game: library.current,
           invitation: key,
           pin: pin,
         ),
         web,
-        onChanged: _notify,
+        onChanged: _roomChanged,
+        gameHtml: library.currentGame?.html,
       );
       await next.start(ips);
       if (_disposed) {
         await next.stop();
         return;
       }
+      _created = DateTime.now().millisecondsSinceEpoch;
+      _historyRoom = secureId();
+      _started = 0;
       server = next;
       _key = key;
       _pin = pin;
@@ -173,6 +228,12 @@ class HostController extends ChangeNotifier {
     _notify();
     try {
       await old.stop();
+      await _saving;
+      try {
+        await library.endRoom(_historyRoom);
+      } catch (_) {
+        storageNotice = '未能更新本地房间记录。';
+      }
     } finally {
       await awake(false);
       busy = false;
@@ -205,6 +266,7 @@ class HostController extends ChangeNotifier {
       unawaited(server!.stop());
       unawaited(awake(false));
     }
+    unawaited(_saving.then((_) => library.close()));
     super.dispose();
   }
 }
