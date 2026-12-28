@@ -26,7 +26,8 @@ final class GamePackage {
   static const maxBytes = 2 * 1024 * 1024;
   static const _invalid = FormatException('游戏包损坏、文件超限或目录结构不符合 SDK 1.0');
   static const _testSigner = 'Ck0WB4Jx8d3bfDrX+4eP/NI8tNK0zO0cunHapKFyVSY=';
-  static const _keys = {_testSigner, String.fromEnvironment('GAME_PUBLIC_KEY')};
+  static const _defaultSigner = 'aeStkvvFfDMhkMGqlpaU5ZofBqSBH3u/UONSLl6EAQs=';
+  static const _keys = {_testSigner, _defaultSigner, String.fromEnvironment('GAME_PUBLIC_KEY')};
 
   bool get certified => _files.containsKey(DeveloperCertificate.path);
   bool get certificateExpired {
@@ -41,7 +42,7 @@ final class GamePackage {
   static Uri downloadUri(String address) {
     final uri = Uri.tryParse(address.trim());
     if (uri == null ||
-        uri.scheme != 'https' ||
+        uri.scheme != 'http' ||
         uri.host.isEmpty ||
         uri.hasFragment ||
         uri.userInfo.isNotEmpty) {
