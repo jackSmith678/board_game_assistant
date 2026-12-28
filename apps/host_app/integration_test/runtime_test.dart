@@ -1,21 +1,23 @@
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-import 'package:host_app/presentation/package_board.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
-import 'package:host_app/infrastructure/game_package.dart';
-import 'package:host_app/infrastructure/script_engine.dart';
-import 'package:host_app/infrastructure/local_library.dart';
-import 'package:host_app/infrastructure/lobby_server.dart';
-import 'package:host_app/infrastructure/asset_web_host.dart';
 import 'package:host_app/domain/room_coordinator.dart';
+import 'package:host_app/infrastructure/asset_web_host.dart';
+import 'package:host_app/infrastructure/game_package.dart';
+import 'package:host_app/infrastructure/lobby_server.dart';
+import 'package:host_app/infrastructure/local_library.dart';
+import 'package:host_app/infrastructure/script_engine.dart';
+import 'package:host_app/presentation/package_board.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'fixture.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +36,7 @@ void main() {
       });
     }
   });
-  test('signed game survives restart, plays through the room, isolates assets and preserves v1 backup', () async {
+  test('signed game survives restart, plays through the room, isolates assets and preserves settings', () async {
     final path =
         '${await getDatabasesPath()}/sdk-${DateTime.now().microsecondsSinceEpoch}.db';
     var lib = await LocalLibrary.open(path: path);
@@ -45,16 +47,21 @@ void main() {
       if (await dir.exists()) await dir.delete(recursive: true);
     });
     final backup = lib.backup();
-    final relay = await GamePackage.decode(
-      Uint8List.sublistView(await rootBundle.load('assets/examples/relay.zip')),
-    );
+    final relay = await GamePackage.decode(fixtureBytes());
     await lib.installGame(relay);
     await expectLater(lib.installGame(relay), throwsFormatException);
     await lib.close();
     lib = await LocalLibrary.open(path: path);
-    expect(lib.games.length, 3);
-    expect(lib.current.metadata.id, relay.metadata.id);
-    expect(lib.backup(), isNot(contains('demo.relay')));
+    expect(lib.games.length, 1);
+    expect(lib.current!.metadata.id, relay.metadata.id);
+    final active = lib.backup();
+    await lib.enable(relay.metadata.id, false);
+    expect(lib.current, isNull);
+    await lib.close();
+    lib = await LocalLibrary.open(path: path);
+    expect(lib.current, isNull);
+    await lib.restore(active);
+    expect(lib.currentGame?.metadata.id, relay.metadata.id);
     final room = RoomCoordinator(
       mode: HostMode.player,
       capacity: 2,
@@ -119,9 +126,14 @@ void main() {
     await lib.record(room.hostSnapshot(), 'room', 1, 2, 3);
     await server.stop();
     await lib.restore(backup);
-    expect(lib.games.length, 3);
+    expect(lib.games.length, 1);
     await lib.removeGame('demo.relay');
-    expect(lib.games.length, 2);
+    expect(lib.games.length, 0);
+    expect(lib.current, isNull);
+    await lib.close();
+    lib = await LocalLibrary.open(path: path);
+    expect(lib.games, isEmpty);
+    expect(lib.current, isNull);
     expect(await lib.history(), hasLength(1));
     expect((await lib.history()).single['result_json'], '{}');
   });
@@ -140,11 +152,7 @@ void main() {
         await deleteDatabase(path);
         if (await dir.exists()) await dir.delete(recursive: true);
       });
-      final first = await GamePackage.decode(
-        Uint8List.sublistView(
-          await rootBundle.load('assets/examples/relay.zip'),
-        ),
-      );
+      final first = await GamePackage.decode(fixtureBytes());
       final second = await GamePackage.decode(base64Decode(update));
       final id = first.metadata.id;
       await lib.installGame(first);
@@ -157,21 +165,21 @@ void main() {
           lib.installGame(second),
           throwsA(isA<DatabaseException>()),
         );
-        expect(lib.current.metadata.version, '1.0.0');
+        expect(lib.current!.metadata.version, '1.0.0');
         expect(await dir.list().length, 1);
         await db.execute('DROP TRIGGER full_disk');
       } finally {
         await db.close();
       }
       await lib.installGame(second);
-      expect(lib.current.metadata.version, '1.0.1');
+      expect(lib.current!.metadata.version, '1.0.1');
       expect(lib.currentGame!.html, contains('击掌接力 · 传棒'));
       await lib.rollbackGame(id);
       await lib.close();
       lib = await LocalLibrary.open(path: path);
-      expect(lib.current.metadata.version, '1.0.0');
+      expect(lib.current!.metadata.version, '1.0.0');
       await lib.rollbackGame(id);
-      expect(lib.current.metadata.version, '1.0.1');
+      expect(lib.current!.metadata.version, '1.0.1');
       await lib.close();
       await for (final version in dir.list()) {
         final manifest = jsonDecode(
@@ -183,22 +191,18 @@ void main() {
       }
       lib = await LocalLibrary.open(path: path);
       expect(lib.damagedPackages, isTrue);
-      expect(lib.current.metadata.version, '1.0.0');
+      expect(lib.current!.metadata.version, '1.0.0');
       expect(lib.canRollback(id), isFalse);
     },
     skip: update.isEmpty
-        ? 'Supply games/relay-1.0.1.zip as RELAY_UPDATE, see GAME_PACKAGE_SPEC.md'
+        ? 'Supply games/relay-1.0.1.zip as RELAY_UPDATE, see docs/game_sdk.md'
         : false,
   );
 
   testWidgets(
     'native WebView renders the shared HTML and only plays for a participating host',
     (tester) async {
-      final relay = await GamePackage.decode(
-        Uint8List.sublistView(
-          await rootBundle.load('assets/examples/relay.zip'),
-        ),
-      );
+      final relay = await GamePackage.decode(fixtureBytes());
       final plays = <Play>[];
       Future<void> render(String status) async {
         await tester.pumpWidget(

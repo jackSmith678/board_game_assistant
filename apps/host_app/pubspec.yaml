@@ -15,7 +15,6 @@ dependencies:
   sqflite: ^2.4.6
   file_picker: ^12.3.0
   game_core: ^0.1.0
-  game_plugins: ^0.1.0
   flutter:
     sdk: flutter
   game_common: ^0.1.0
@@ -40,6 +39,5 @@ flutter:
   uses-material-design: true
   assets:
     # A missing directory alone only produces a warning in some Flutter builds.
-    - assets/examples/relay.zip
     - assets/player_web/index.html
     - assets/player_web/

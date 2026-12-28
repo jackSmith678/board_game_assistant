@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:host_app/infrastructure/local_library.dart';
 import 'package:host_app/main.dart' as app;
 import 'package:integration_test/integration_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
+import 'fixture.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'host creates, locks, changes mode, closes and reopens a fresh lobby',
     (tester) async {
+      final lib = await LocalLibrary.open();
+      await installFixture(lib);
+      await lib.close();
       app.main();
       Future<void> press(String label) async {
         final finder = find.text(label);
@@ -27,6 +33,7 @@ void main() {
 
       await tester.pumpAndSettle();
       await waitFor(find.text('玩家页面已就绪'));
+      await waitFor(find.text('6 人'));
       await press('创建房间');
       await waitFor(find.byType(QrImageView));
       expect(find.textContaining('1 / 6'), findsOneWidget);

@@ -1,26 +1,23 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:game_common/game_common.dart';
 import 'package:host_app/main.dart';
 
 void main() {
-  testWidgets(
-    'room creation defaults to six, allows spectator and enforces capacity bounds',
-    (tester) async {
-      await tester.pumpWidget(HostApp(check: () async => 4, log: (_) {}));
-      await tester.pumpAndSettle();
-      expect(find.text('创建房间'), findsOneWidget);
-      expect(find.text('6 人'), findsOneWidget);
-      await tester.tap(find.text('仅主持'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('不占席位'), findsOneWidget);
-      for (var i = 0; i < 7; i++) {
-        await tester.tap(find.byTooltip('减少席位'));
-        await tester.pump();
-      }
-      expect(find.text('2 人'), findsOneWidget);
-    },
-  );
+  testWidgets('empty library exposes import actions and never starts a room', (
+    tester,
+  ) async {
+    await tester.pumpWidget(HostApp(check: () async => 4, log: (_) {}));
+    await tester.pumpAndSettle();
+    expect(find.text('导入 ZIP'), findsOneWidget);
+    expect(find.text('通过链接安装'), findsOneWidget);
+    expect(find.textContaining('还没有游戏'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(find.text('重试加载资料库'), findsOneWidget);
+  });
 
   testWidgets('broken bundles explain that a new installation is required', (
     tester,

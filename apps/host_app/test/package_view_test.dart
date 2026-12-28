@@ -7,9 +7,11 @@ import 'package:host_app/presentation/library_page.dart';
 import 'package:host_app/presentation/package_board.dart';
 
 void main() {
-  testWidgets('the library separates ZIP and JSON actions', (tester) async {
+  testWidgets('the library offers local and HTTPS package installation', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      MaterialApp(home: LibraryPage(library: LocalLibrary.builtin())),
+      MaterialApp(home: LibraryPage(library: LocalLibrary.unavailable())),
     );
     expect(find.text('导入 ZIP'), findsOneWidget);
     expect(find.text('通过链接安装'), findsOneWidget);

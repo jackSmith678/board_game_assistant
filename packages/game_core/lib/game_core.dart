@@ -3,3 +3,4 @@ library;
 
 export 'src/contracts.dart';
 export 'src/coordinator.dart';
+export 'src/registry.dart';

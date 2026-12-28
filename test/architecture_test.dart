@@ -11,7 +11,6 @@ void main() {
     const names = {
       'game_core',
       'game_runtime',
-      'game_plugins',
       'game_common',
       'game_models',
       'game_protocol',
@@ -74,6 +73,37 @@ void main() {
       }
     }
   });
+  test(
+    'platform ships only the generic player and no game registry entries',
+    () {
+      final host = loadYaml(
+        File('apps/host_app/pubspec.yaml').readAsStringSync(),
+      );
+      expect(host['dependencies'], isNot(contains('game_plugins')));
+      expect(
+        host['flutter']['assets'],
+        everyElement(startsWith('assets/player_web/')),
+      );
+      for (final path in ['apps/host_app/lib', 'apps/player_web/src']) {
+        for (final file in Directory(
+          path,
+        ).listSync(recursive: true).whereType<File>()) {
+          if (!RegExp(r'\.(dart|ts|vue)$').hasMatch(file.path)) continue;
+          expect(
+            file.readAsStringSync(),
+            isNot(
+              matches(
+                RegExp(
+                  r'game_plugins|undercover_original|quiz_original|number_guess|demo\.relay|assets/examples/',
+                ),
+              ),
+            ),
+            reason: file.path,
+          );
+        }
+      }
+    },
+  );
   test('the Flutter build and player have matching semantic versions', () {
     final host = loadYaml(
       File('apps/host_app/pubspec.yaml').readAsStringSync(),

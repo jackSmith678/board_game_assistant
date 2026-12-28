@@ -6,8 +6,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_runtime/game_runtime.dart';
 import 'package:host_app/infrastructure/game_package.dart';
 
+// Test only. Route approved HTTPS requests to a local response fixture.
+class _Transport implements HttpClient {
+  _Transport(this.client, this.port);
+  final HttpClient client;
+  final int port;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) {
+    expect(url.origin, 'https://packages.invalid');
+    return client.getUrl(Uri.http('127.0.0.1:$port', url.path));
+  }
+
+  @override
+  void close({bool force = false}) => client.close(force: force);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.isSetter) return null;
+    return super.noSuchMethod(invocation);
+  }
+}
+
 void main() {
-  final sample = File('assets/examples/relay.zip');
+  final sample = File('../../games/relay-1.0.0.zip');
   test(
     'signed ZIP, revalidation after extraction, explicit web resources only',
     () async {
@@ -60,6 +82,43 @@ void main() {
     );
     expect(GameManifest.files, hasLength(3));
   });
+  test(
+    'link install verifies the original bytes and never follows redirects',
+    () async {
+      final bytes = await sample.readAsBytes();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final paths = <String>[];
+      server.listen((request) async {
+        paths.add(request.uri.path);
+        final response = request.response;
+        if (request.uri.path == '/redirect') {
+          response.statusCode = 302;
+          response.headers.set('location', '/game.zip');
+        } else {
+          response.add(request.uri.path == '/game.zip' ? bytes : [1, 2, 3]);
+        }
+        await response.close();
+      });
+      final clients = List.generate(3, (_) => HttpClient());
+      await HttpOverrides.runZoned(
+        () async {
+          final game = await GamePackage.download(
+            'https://packages.invalid/game.zip',
+          );
+          expect(game.metadata.id, 'demo.relay');
+          for (final path in ['redirect', 'bad.zip']) {
+            await expectLater(
+              GamePackage.download('https://packages.invalid/$path'),
+              throwsFormatException,
+            );
+          }
+        },
+        createHttpClient: (_) => _Transport(clients.removeLast(), server.port),
+      );
+      expect(paths, ['/game.zip', '/redirect', '/bad.zip']);
+    },
+  );
   test(
     'only explicit credential-free https download links are accepted',
     () async {

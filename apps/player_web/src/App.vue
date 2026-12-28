@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import MatchBoard from './MatchBoard.vue'
+
 import PackageBoard from './PackageBoard.vue'
-import QuizBoard from './QuizBoard.vue'
+
 import { avatars, invitation, readSeat, requestId, timing } from './lobby'
 import { Realtime, ApiError } from './realtime'
 import type { Identity, Snapshot, Timing } from './lobby'
@@ -238,36 +238,16 @@ onUnmounted(() => {
   <div v-if="note" role="status" class="notice">{{ note }}</div>
   <template v-if="seat">
     <template v-if="lobby?.matchId">
-      <QuizBoard
-        v-if="lobby.gameId === 'quiz_original'"
+      <PackageBoard
+        v-if="connected"
         :key="lobby.matchId"
         :snapshot="lobby"
         :me="seat.playerId"
-        :connected="connected"
         :pending="pending || busy"
         @play="play"
       />
-      <MatchBoard
-        v-else-if="lobby.gameId === 'undercover_original'"
-        :key="lobby.matchId"
-        :snapshot="lobby"
-        :me="seat.playerId"
-        :connected="connected"
-        :pending="pending || busy"
-        @play="play"
-      />
-      <template v-else-if="lobby.gameId?.includes('.')">
-        <PackageBoard
-          v-if="connected"
-          :key="lobby.matchId"
-          :snapshot="lobby"
-          :me="seat.playerId"
-          :pending="pending || busy"
-          @play="play"
-        />
-        <p v-else class="notice">正在恢复游戏连接…</p>
-      </template>
-      <p v-else class="notice">当前网页不支持这款游戏，请刷新页面。</p>
+      <p v-else class="notice">正在恢复游戏连接…</p>
+
       <button v-if="!connected && note" :disabled="busy" @click="resume">立即重试</button>
     </template>
     <template v-else>
@@ -305,17 +285,11 @@ onUnmounted(() => {
         {{ me?.isReady ? '取消准备' : '准备' }}
       </button>
       <button v-else-if="note" :disabled="busy" @click="resume">立即重试</button>
-      <details v-if="connected && lobby?.gameId === 'quiz_original'" class="panel">
-        <summary>五题小赛 · 2 至 10 人 · 查看玩法</summary>
-        <p>全员准备后随机抽五题，每题 20 秒。点选即提交，答对加 1 分，答错或超时不加分。</p>
-        <p>每题结束后揭晓答案。总分最高者获胜，可以并列。退出后不再参与排名。</p>
-      </details>
-      <details v-else-if="connected && lobby?.gameId === 'undercover_original'" class="panel">
-        <summary>词间暗号 · 3 至 10 人 · 查看玩法</summary>
-        <p>全员准备后由房主开局。只有一名卧底，拿到的词与大家不同。</p>
-        <p>每人用 45 秒公开描述自己的词，别直接说出暗号。超时跳过。</p>
-        <p>30 秒内匿名投票，超时算弃票。最高票出局，平票加投一次，再平或全弃票则平局。</p>
-        <p>找出卧底，普通方获胜。卧底坚持到只剩一名普通玩家就获胜。</p>
+      <details v-if="connected && lobby?.gameName" class="panel">
+        <summary>
+          {{ lobby.gameName }} · {{ lobby.minPlayers }} 至 {{ lobby.maxPlayers }} 人 · 查看玩法
+        </summary>
+        <p>{{ lobby.gameRules }}</p>
       </details>
     </template>
     <button v-if="!confirming" class="plain" :disabled="busy" @click="confirming = true">

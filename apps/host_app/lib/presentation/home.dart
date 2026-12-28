@@ -4,14 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_common/game_common.dart';
 import 'package:game_models/game_models.dart';
-
-import 'library_page.dart';
-
 import 'package:game_protocol/game_protocol.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../application/host_controller.dart';
 import '../infrastructure/lobby_server.dart';
+import 'library_page.dart';
 import 'match_board.dart';
 
 const _green = Color(0xff124d42);
@@ -63,9 +61,33 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _run();
-    host.initialize().then((_) {
-      if (mounted) setState(() => _loadingGames = false);
-    });
+    _loadLibrary();
+  }
+
+  Future<void> _loadLibrary() async {
+    setState(() => _loadingGames = true);
+    await host.initialize();
+    if (mounted) {
+      setState(() {
+        _loadingGames = false;
+        _syncGame();
+      });
+    }
+  }
+
+  void _syncGame() {
+    _options.clear();
+    final game = host.library.current?.metadata;
+    if (game != null) capacity = capacity.clamp(game.min, game.max);
+  }
+
+  Future<void> _library([InstallSource? source]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LibraryPage(library: host.library, source: source),
+      ),
+    );
+    if (mounted) setState(_syncGame);
   }
 
   @override
@@ -270,7 +292,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       else if (matchId != null)
                         MatchBoard(
                           snapshot: view!,
-                          gameHtml: server.gameHtml,
+                          gameHtml: server.gameHtml!,
                           me: server.room.hostPlayerId,
                           onPlay: (action) => _act(
                             () => server.hostPlay(
@@ -285,7 +307,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           onFinish: () async {
                             if (await _confirm(
                                   '结束本局？',
-                                  '本局将中止，保留房间，不公布尚未揭晓的答案。',
+                                  '游戏将立即结算，房间会保留。',
                                   '确认结束',
                                 ) &&
                                 mounted &&
@@ -332,8 +354,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     },
   );
   List<Widget> _setup() {
-    final enabled = !host.busy && !_busy && !_loadingGames && _count != null;
-    final game = host.library.current.metadata;
+    final game = host.library.current?.metadata;
+    final ready = !host.busy && !_loadingGames && host.library.persistent;
+    final enabled = ready && !_busy && _count != null && game != null;
     return [
       _panel([
         const Text(
@@ -346,7 +369,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 5),
         Text(
-          '${game.name}  ·  ${game.min} 至 ${game.max} 人  ·  扫码入座',
+          _loadingGames
+              ? '正在加载游戏库…'
+              : game == null
+              ? (host.library.games.isEmpty
+                    ? '还没有游戏，请先导入签名游戏包。'
+                    : '所有游戏已停用，请在游戏库中启用。')
+              : '${game.name}  ·  ${game.min} 至 ${game.max} 人  ·  扫码入座',
           style: const TextStyle(color: Color(0xffd3ebe3), height: 1.6),
         ),
         _gap,
@@ -385,78 +414,88 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           child: const Text('重新检查'),
         ),
       _panel([
-        const Text('我的身份', style: _heading),
-        _gap,
-        SegmentedButton<HostMode>(
-          segments: const [
-            ButtonSegment(value: HostMode.player, label: Text('参与游戏')),
-            ButtonSegment(value: HostMode.spectator, label: Text('仅主持')),
-          ],
-          selected: {mode},
-          onSelectionChanged: host.busy
-              ? null
-              : (value) => setState(() => mode = value.single),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          mode == HostMode.player ? '你占一个玩家席位，也能管理房间。' : '你只管理房间，不占席位。',
-          style: _caption,
-        ),
-        const Divider(height: 32),
-        Row(
-          children: [
-            const Expanded(child: Text('席位上限', style: _heading)),
-            IconButton(
-              tooltip: '减少席位',
-              onPressed: capacity > 2 && !host.busy
-                  ? () => setState(() => capacity--)
-                  : null,
-              icon: const Icon(Icons.remove_circle_outline),
-            ),
-            Text('$capacity 人', style: _heading),
-            IconButton(
-              tooltip: '增加席位',
-              onPressed: capacity < 10 && !host.busy
-                  ? () => setState(() => capacity++)
-                  : null,
-              icon: const Icon(Icons.add_circle_outline),
-            ),
-          ],
-        ),
-      ]),
-      _gap,
-      _panel([
-        const Text('选择游戏', style: _heading),
+        const Text('我的游戏', style: _heading),
+        if (game != null) ...[
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final g in host.library.games.where((g) => g.enabled))
+                ChoiceChip(
+                  label: Text(g.metadata.name),
+                  selected: game.id == g.metadata.id,
+                  onSelected: ready ? (_) => _selectGame(g.metadata.id) : null,
+                ),
+            ],
+          ),
+          Text('版本 ${game.version} · 约 ${game.minutes} 分钟', style: _caption),
+        ],
         Wrap(
           spacing: 8,
           children: [
-            for (final g in host.library.games.where((g) => g.enabled))
-              ChoiceChip(
-                label: Text(g.metadata.name),
-                selected: game.id == g.metadata.id,
-                onSelected: host.busy || _loadingGames
-                    ? null
-                    : (_) => _selectGame(g.metadata.id),
-              ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.file_open_outlined),
+              label: const Text('导入 ZIP'),
+              onPressed: ready ? () => _library(InstallSource.file) : null,
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.link),
+              label: const Text('通过链接安装'),
+              onPressed: ready ? () => _library(InstallSource.link) : null,
+            ),
           ],
         ),
-        Text('${game.category} · 约 ${game.minutes} 分钟', style: _caption),
         TextButton.icon(
           icon: const Icon(Icons.auto_stories_outlined),
-          label: const Text('游戏详情、内容与历史'),
-          onPressed: host.busy || _loadingGames
-              ? null
-              : () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LibraryPage(library: host.library),
-                    ),
-                  );
-                  if (mounted) setState(_options.clear);
-                },
+          label: const Text('游戏库与历史'),
+          onPressed: ready ? () => _library() : null,
         ),
+        if (!_loadingGames && !host.library.persistent)
+          TextButton(onPressed: _loadLibrary, child: const Text('重试加载资料库')),
       ]),
       _gap,
+      if (game != null) ...[
+        _panel([
+          const Text('我的身份', style: _heading),
+          _gap,
+          SegmentedButton<HostMode>(
+            segments: const [
+              ButtonSegment(value: HostMode.player, label: Text('参与游戏')),
+              ButtonSegment(value: HostMode.spectator, label: Text('仅主持')),
+            ],
+            selected: {mode},
+            onSelectionChanged: host.busy
+                ? null
+                : (value) => setState(() => mode = value.single),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            mode == HostMode.player ? '你占一个玩家席位，也能管理房间。' : '你只管理房间，不占席位。',
+            style: _caption,
+          ),
+          const Divider(height: 32),
+          Row(
+            children: [
+              const Expanded(child: Text('席位上限', style: _heading)),
+              IconButton(
+                tooltip: '减少席位',
+                onPressed: capacity > game.min && !host.busy
+                    ? () => setState(() => capacity--)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('$capacity 人', style: _heading),
+              IconButton(
+                tooltip: '增加席位',
+                onPressed: capacity < game.max && !host.busy
+                    ? () => setState(() => capacity++)
+                    : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+        ]),
+        _gap,
+      ],
       _primary(
         host.busy ? '正在创建…' : '创建房间',
         enabled ? () => host.create(mode, capacity) : null,
@@ -466,8 +505,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           onPressed: _busy || host.busy ? null : _run,
           child: const Text('检查玩家页面'),
         ),
-      if (capacity < game.min)
-        Text('当前席位只能使用大厅。${game.name}至少需要 ${game.min} 席。', style: _caption),
       Text('等待大厅  ·  协议 v${widget.protocol}  ·  支持断线后自动恢复', style: _caption),
     ];
   }
@@ -476,7 +513,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     setState(() => _loadingGames = true);
     try {
       await host.library.select(id);
-      _options.clear();
+      _syncGame();
     } catch (_) {
       _notice('切换失败，请检查本地存储。');
     } finally {
@@ -485,7 +522,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   List<Widget> _lobby(LobbyServer server) {
-    final game = host.library.current.metadata;
+    final game = host.library.current!.metadata;
     final room = server.room;
     final player = room.mode == HostMode.player;
     final seats = room.players;
@@ -678,12 +715,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            if (server.gameHtml != null)
-              const Icon(Icons.extension_outlined, size: 48, color: _green)
-            else if (game.id == 'undercover_original')
-              const CustomPaint(size: Size(72, 62), painter: CardMark())
-            else
-              const Icon(Icons.quiz_outlined, size: 48, color: _green),
+            const Icon(Icons.extension_outlined, size: 48, color: _green),
           ],
         ),
         _gap,

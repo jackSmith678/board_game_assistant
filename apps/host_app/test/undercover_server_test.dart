@@ -5,11 +5,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
-import 'package:game_plugins/game_plugins.dart';
 import 'package:game_protocol/game_protocol.dart';
-import 'package:host_app/application/host_controller.dart';
 import 'package:host_app/domain/room_coordinator.dart';
 import 'package:host_app/infrastructure/asset_web_host.dart';
+import 'package:host_app/infrastructure/lobby_server.dart';
+
+import '../../../test/legacy/game_plugins.dart';
 
 void main() {
   test('two hours offline restores the same deal or the latest result', () {
@@ -62,29 +63,34 @@ void main() {
 
   for (final mode in HostMode.values) {
     test(
-      '${mode.name} host runs 10 seats through the production registry and WebSocket',
+      '${mode.name} host runs 10 seats through a test plugin and WebSocket',
       () async {
-        final host = HostController(
-          lookup: () async => ['192.168.1.2'],
-          awake: (_) async {},
-          load: () async => AssetWebHost({
+        const pin = '000042';
+        final room = RoomCoordinator(
+          mode: mode,
+          capacity: 10,
+          invitation: secureId(),
+          pin: pin,
+          game: GameRegistry().register(const Undercover()),
+        );
+        final server = LobbyServer(
+          room,
+          AssetWebHost({
             'index.html': utf8.encode('<script src="/local.js"></script>'),
             'local.js': [1],
           }),
+          onChanged: () {},
         );
         final sockets = <String, WebSocket>{};
         final inbox = <String, StreamIterator<dynamic>>{};
         final tokens = <String, String>{};
         addTearDown(() async {
-          await host.close();
-          host.dispose();
+          await server.stop();
           for (final socket in sockets.values) {
             await socket.close();
           }
         });
-        await host.create(mode, 10);
-        final server = host.server!;
-        final room = server.room;
+        await server.start(['127.0.0.1'], preferred: 0);
         expect(room.gameId, 'undercover_original');
         final origin = 'http://127.0.0.1:${server.port}';
         var seq = 0;
@@ -130,7 +136,7 @@ void main() {
         if (mode == HostMode.player) server.hostReady(true);
         while (room.players.length < 10) {
           final n = room.players.length;
-          final data = room.join(host.pin!, room.id, 'join$n', '玩家$n', 'star');
+          final data = room.join(pin, room.id, 'join$n', '玩家$n', 'star');
           final id = data['playerId'] as String;
           tokens[id] = data['sessionToken'];
           await connect(id);

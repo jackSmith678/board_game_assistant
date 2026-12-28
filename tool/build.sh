@@ -27,9 +27,11 @@ fi
 (cd apps/host_app && flutter pub get --enforce-lockfile)
 if [ "$target" = prepare ]; then exit 0; fi
 
-dart format --output=none --set-exit-if-changed test packages tool/package_game.dart \
+dart format --output=none --set-exit-if-changed test packages tool/package_game.dart tool/generate_game_sdk.dart \
   apps/host_app/lib apps/host_app/test apps/host_app/integration_test
 flutter analyze --no-pub
+dart run tool/generate_game_sdk.dart --check
+node --test test/game_packages.test.mjs
 dart test --reporter expanded
 python3 -B -m unittest discover -s tool -p 'test_*.py'
 (cd apps/host_app && flutter test --no-pub --reporter expanded)

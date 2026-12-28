@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
-import 'package:game_plugins/game_plugins.dart';
 import 'package:game_protocol/game_protocol.dart';
 import 'package:host_app/domain/room_coordinator.dart';
 

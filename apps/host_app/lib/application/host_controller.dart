@@ -35,7 +35,7 @@ class HostController extends ChangeNotifier {
   final Future<void> Function(bool) awake;
   final Future<AssetWebHost> Function() load;
   LobbyServer? server;
-  LocalLibrary library = LocalLibrary.builtin();
+  LocalLibrary library = LocalLibrary.unavailable();
   String? storageNotice;
   String? _lastSaved;
   int _created = 0, _started = 0;
@@ -49,12 +49,13 @@ class HostController extends ChangeNotifier {
         await opened.close();
         return;
       }
+      storageNotice = null;
       library = opened;
       if (opened.damagedPackages) storageNotice = '部分游戏包校验失败，已跳过损坏版本。请重新导入。';
     } on FormatException catch (e) {
-      storageNotice = '${e.message}。暂用内置游戏，无法保存更改和历史。';
+      storageNotice = '${e.message}。请重试后再导入游戏。';
     } catch (_) {
-      storageNotice = '资料库不可用。暂用内置游戏，无法保存更改和历史。';
+      storageNotice = '资料库不可用。请重试后再导入游戏。';
     }
     _notify();
   }
@@ -108,6 +109,16 @@ class HostController extends ChangeNotifier {
     _notify();
     LobbyServer? next;
     try {
+      final game = library.current;
+      final package = library.currentGame;
+      if (game == null || package == null) {
+        problem = '请先导入并启用游戏包。';
+        return;
+      }
+      if (capacity < game.metadata.min || capacity > game.metadata.max) {
+        problem = '席位数超出游戏支持的范围。';
+        return;
+      }
       final ips = await lookup();
       if (ips.isEmpty) {
         problem = '没有可用的局域网地址。请连接 Wi-Fi 或开启个人热点后重试。';
@@ -121,13 +132,13 @@ class HostController extends ChangeNotifier {
         RoomCoordinator(
           mode: mode,
           capacity: capacity,
-          game: library.current,
+          game: game,
           invitation: key,
           pin: pin,
         ),
         web,
         onChanged: _roomChanged,
-        gameHtml: library.currentGame?.html,
+        gameHtml: package.html,
       );
       await next.start(ips);
       if (_disposed) {

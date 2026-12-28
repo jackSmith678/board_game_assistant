@@ -1,17 +1,18 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:game_plugins/game_plugins.dart';
+import 'package:flutter/services.dart';
+import 'package:game_core/game_core.dart';
 
-import '../infrastructure/local_library.dart';
 import '../infrastructure/game_package.dart';
-import 'pack_editor.dart';
+import '../infrastructure/local_library.dart';
+
+enum InstallSource { file, link }
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, required this.library});
+  const LibraryPage({super.key, required this.library, this.source});
+  final InstallSource? source;
   final LocalLibrary library;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
@@ -25,8 +26,14 @@ class _LibraryPageState extends State<LibraryPage> {
   void initState() {
     super.initState();
     if (lib.persistent) {
-      _run(() async {
-        records = await lib.history();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _run(() async {
+          records = await lib.history();
+          if (!mounted) return;
+          if (widget.source == InstallSource.file) await _zip();
+          if (widget.source == InstallSource.link) await _url();
+        });
       });
     }
   }
@@ -125,13 +132,13 @@ class _LibraryPageState extends State<LibraryPage> {
     if (link != null) await _install(await GamePackage.download(link));
   }
 
-  Future<void> _read({String? game}) async {
+  Future<void> _read() async {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
     if (file == null || !mounted) return;
-    if (await file.length() > ContentPack.maxBytes) {
+    if (await file.length() > 1024 * 1024) {
       throw const FormatException('文件超过 1 MiB');
     }
     final String raw;
@@ -141,19 +148,8 @@ class _LibraryPageState extends State<LibraryPage> {
       throw const FormatException('请使用 UTF-8 编码的 JSON 文件');
     }
     if (!mounted) return;
-    if (game == null) {
-      if (!await _confirm('用备份替换当前内容、游戏开关和选择？历史记录会保留。')) return;
-      await lib.restore(raw);
-    } else {
-      final pack = ContentPack.decode(raw);
-      if (pack.gameId != game) throw const FormatException('文件属于其他游戏');
-      if (!await _confirm(
-        '将导入 ${pack.items.length} 条内容，来源为“${pack.license}”。请确认拥有使用权。原内容将作为上一版保留。',
-      )) {
-        return;
-      }
-      await lib.install(pack);
-    }
+    if (!await _confirm('恢复已安装游戏的开关和选择？历史记录会保留。')) return;
+    await lib.restore(raw);
     _notice('已保存，下一次建房时生效。');
   }
 
@@ -172,7 +168,7 @@ class _LibraryPageState extends State<LibraryPage> {
   );
   Widget _entry(RegisteredGame game) {
     final m = game.metadata;
-    final pack = lib.external(m.id) ? null : lib.pack(m.id);
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -201,73 +197,30 @@ class _LibraryPageState extends State<LibraryPage> {
             const SizedBox(height: 12),
             Text(m.rules, style: const TextStyle(height: 1.6)),
             const Divider(height: 26),
-            if (pack != null)
-              Text(
-                '规则 ${m.version} · 内容 ${m.contentVersion} · ${pack.items.length} 条',
-              )
-            else
-              Text('独立游戏包 · ${m.version}'),
-            Text('来源  ${pack?.license ?? m.source}'),
+            Text('独立游戏包 · ${m.version}'),
+            Text('来源  ${m.source}'),
             Text(
               [
                 ...m.modes.map((it) => it.name == 'player' ? '房主参与' : '仅主持'),
                 if (m.reconnect) '断线恢复',
               ].join(' · '),
             ),
-            if (pack == null)
-              Wrap(
-                children: [
-                  if (lib.canRollback(m.id))
-                    _button('切换上一版', () async {
-                      if (await _confirm('切换《${m.name}》至上一版？')) {
-                        await lib.rollbackGame(m.id);
-                      }
-                    }),
-                  _button('卸载游戏包', () async {
-                    if (await _confirm('卸载《${m.name}》及其保留版本？匿名历史将保留。')) {
-                      await lib.removeGame(m.id);
+
+            Wrap(
+              children: [
+                if (lib.canRollback(m.id))
+                  _button('切换上一版', () async {
+                    if (await _confirm('切换《${m.name}》至上一版？')) {
+                      await lib.rollbackGame(m.id);
                     }
                   }),
-                ],
-              )
-            else
-              Wrap(
-                children: [
-                  _button('编辑内容', () async {
-                    final next = await Navigator.push<ContentPack>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            PackEditor(original: pack, title: m.name),
-                      ),
-                    );
-                    if (next != null) {
-                      await lib.install(next);
-                      _notice('已更新内容，原内容已保留。');
-                    }
-                  }),
-                  _button('导入 JSON', () => _read(game: m.id)),
-                  _button(
-                    '导出模板',
-                    () => _save(
-                      const JsonEncoder.withIndent('  ').convert(pack.json),
-                      m.id,
-                    ),
-                  ),
-                  if (lib.hasPrevious(m.id))
-                    _button('恢复上一版', () async {
-                      if (await _confirm('恢复《${m.name}》上一次保存的内容？')) {
-                        await lib.previous(m.id);
-                      }
-                    }),
-                  if (lib.hasPrevious(m.id))
-                    _button('恢复内置', () async {
-                      if (await _confirm('改用《${m.name}》随应用附带的内容？')) {
-                        await lib.reset(m.id);
-                      }
-                    }),
-                ],
-              ),
+                _button('卸载游戏包', () async {
+                  if (await _confirm('卸载《${m.name}》及其保留版本？匿名历史将保留。')) {
+                    await lib.removeGame(m.id);
+                  }
+                }),
+              ],
+            ),
           ],
         ),
       ),
@@ -275,7 +228,6 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Widget _history(Map<String, Object?> row) {
-    final result = jsonDecode(row['result_json'] as String) as Map;
     final m = lib.games
         .where((g) => g.metadata.id == row['game_id'])
         .firstOrNull
@@ -283,18 +235,8 @@ class _LibraryPageState extends State<LibraryPage> {
     final time = DateTime.fromMillisecondsSinceEpoch(row['ended_at'] as int)
         .toString()
         .substring(0, 16);
-    final label =
-        const {
-          'spy': '卧底胜',
-          'civilian': '普通方胜',
-          'aborted': '中止',
-          'draw': '平局',
-        }[result['outcome']] ??
-        (result['best'] == null
-            ? '对局结束'
-            : '最高 ${result['best']} 分 · ${result['leaders']} 人居首');
     return ListTile(
-      title: Text('${m?.name ?? row['game_id']} · $label'),
+      title: Text('${m?.name ?? row['game_id']} · 对局结束'),
       subtitle: Text(
         '$time  ·  ${row['seats']} 人  ·  ${row['host_mode'] == 'player' ? '参与' : '仅主持'}\n规则 ${row['game_version']} · 内容 ${row['content_version']}',
       ),
@@ -311,31 +253,15 @@ class _LibraryPageState extends State<LibraryPage> {
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
           children: [
             if (busy) const LinearProgressIndicator(),
-            if (!lib.persistent) const Text('资料库暂不可用。更改只在本次运行中有效。'),
+            if (!lib.persistent) const Text('资料库暂不可用，请返回首页重试。'),
             Text('安装游戏包', style: Theme.of(context).textTheme.titleLarge),
             const Text('支持已签名的 ZIP，最大 2 MiB。安装后可以离线游玩。'),
-            Wrap(
-              children: [
-                _button('导入 ZIP', _zip),
-                _button('通过链接安装', _url),
-                if (!lib.external('demo.relay'))
-                  _button('安装接力示例', () async {
-                    final data = await rootBundle.load(
-                      'assets/examples/relay.zip',
-                    );
-                    await _install(
-                      await GamePackage.decode(Uint8List.sublistView(data)),
-                    );
-                  }),
-              ],
-            ),
+            Wrap(children: [_button('导入 ZIP', _zip), _button('通过链接安装', _url)]),
             for (final game in lib.games) _entry(game),
             const SizedBox(height: 20),
             Text('备份与恢复', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            const Text(
-              '仅导入原创或有权使用的内容。可先导出模板再编辑，文件为 UTF-8 JSON，最大 1 MiB。备份包含两款内置游戏的内容和设置。独立游戏包、历史和玩家信息不在备份中。',
-            ),
+            const Text('备份只包含游戏选择和启用状态。恢复前请先安装对应的签名 ZIP。游戏包、历史和玩家信息不在备份中。'),
             Wrap(
               children: [
                 _button('备份到文件', () => _save(lib.backup(), 'tongzhuo-backup')),
@@ -362,7 +288,7 @@ class _LibraryPageState extends State<LibraryPage> {
             if (records.isEmpty)
               const Text('暂无历史。房间运行时请保持应用在前台，关闭进程后无法续局。')
             else ...[
-              const Text('显示最近 100 局。历史不记录昵称和个人答题信息。'),
+              const Text('显示最近 100 局。历史不记录昵称和游戏内容。'),
               for (final row in records) _history(row),
             ],
           ],

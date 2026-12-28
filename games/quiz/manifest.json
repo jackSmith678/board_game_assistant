@@ -1,0 +1,15 @@
+{
+  "id": "example.quiz",
+  "name": "五题小赛",
+  "author": "同桌",
+  "description": "随机五题，每题 20 秒。答对加一分，最高分者获胜，可并列。",
+  "version": "1.0.0",
+  "sdkVersion": "1.0",
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "minutes": 2,
+  "entry": {
+    "server": "server/main.js",
+    "web": "web/index.html"
+  }
+}

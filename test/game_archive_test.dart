@@ -5,9 +5,9 @@ import 'package:game_runtime/game_runtime.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('bundled game content matches independent sources byte for byte', () {
+  test('signed SDK sample matches independent sources byte for byte', () {
     final archive = ZipDecoder().decodeBytes(
-      File('apps/host_app/assets/examples/relay.zip').readAsBytesSync(),
+      File('games/relay-1.0.0.zip').readAsBytesSync(),
       verify: true,
     );
     expect(

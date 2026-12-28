@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game_plugins/game_plugins.dart';
 import 'package:host_app/infrastructure/local_library.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:sqflite/sqflite.dart';
@@ -21,37 +20,26 @@ void main() {
   });
   test('empty database, file restore, atomic import, history privacy, duplicate and write error', () async {
     var lib = await LocalLibrary.open(path: path);
-    final quiz = ContentPack.quiz();
-    final words = ContentPack.words();
-    expect(lib.games.length, 2);
-    await lib.select(quiz.gameId);
-    await lib.enable(words.gameId, false);
-    final backup = lib.backup();
-    final changed = ContentPack.parse({
-      ...quiz.json,
-      'license': '本机测试',
-      'items': quiz.items.take(5).toList(),
-    });
-    await lib.install(changed);
-    expect(lib.current.metadata.contentVersion, '1.0.1');
+    expect(lib.games, isEmpty);
+    expect(lib.current, isNull);
+    await lib.restore(lib.backup());
+    await expectLater(lib.restore('{"backup":1}'), throwsFormatException);
+    await expectLater(lib.select('missing'), throwsFormatException);
     await lib.close();
     lib = await LocalLibrary.open(path: path);
     addTearDown(lib.close);
-    expect(lib.current.metadata.id, quiz.gameId);
-    expect(lib.pack(quiz.gameId).items.length, 5);
-    expect(lib.games.first.enabled, isFalse);
-    final raw = jsonDecode(backup) as Map;
-    raw['packs'][1]['items'] = [];
-    await expectLater(lib.restore(jsonEncode(raw)), throwsFormatException);
-    expect(lib.pack(quiz.gameId).items.length, 5);
-    await lib.restore(backup);
-    expect(lib.pack(quiz.gameId).items.length, quiz.items.length);
-    expect(lib.current.metadata.contentVersion, '1.0.2');
-    await lib.previous(quiz.gameId);
-    expect(lib.pack(quiz.gameId).items.length, 5);
+    expect(lib.current, isNull);
+    final catalog = await openDatabase(path, singleInstance: false);
+    await catalog.insert('game_catalog', {
+      'game_id': 'old.game',
+      'game_version': '1.0.0',
+      'enabled': 1,
+      'metadata_json': '{}',
+    });
+    await catalog.close();
     final snap = <String, dynamic>{
       'matchId': 'match',
-      'gameId': quiz.gameId,
+      'gameId': 'old.game',
       'gameVersion': '1.0.0',
       'contentVersion': '1.0.3',
       'hostMode': 'player',
@@ -86,24 +74,25 @@ void main() {
     var db = await openDatabase(path, singleInstance: false);
     await LocalLibrary.createV1(db);
     await db.setVersion(1);
-    final pack = ContentPack.words();
+
     await db.insert('game_catalog', {
-      'game_id': pack.gameId,
+      'game_id': 'old.game',
       'game_version': '1.0.0',
       'enabled': 1,
       'metadata_json': '{}',
     });
     await db.insert('game_content', {
-      'game_id': pack.gameId,
+      'game_id': 'old.game',
       'game_version': '1.0.0',
       'revision': 7,
-      'payload_json': jsonEncode(pack.json),
-      'license': pack.license,
+      'payload_json': '{}',
+      'license': 'legacy',
     });
     await db.close();
     for (var i = 0; i < 2; i++) {
       final lib = await LocalLibrary.open(path: path);
-      expect(lib.current.metadata.contentVersion, '1.0.7');
+      expect(lib.current, isNull);
+      expect(lib.games, isEmpty);
       await lib.close();
     }
     final before = await openDatabase(
@@ -114,6 +103,7 @@ void main() {
     expect(await before.getVersion(), 1);
     await before.close();
     db = await openDatabase(path, singleInstance: false);
+    expect((await db.query('game_content')).single['revision'], 7);
     await db.setVersion(99);
     await db.close();
     await expectLater(LocalLibrary.open(path: path), throwsFormatException);

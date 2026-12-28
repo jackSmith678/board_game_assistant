@@ -1,24 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:game_plugins/game_plugins.dart';
 import 'package:test/test.dart';
+
+import 'legacy/game_plugins.dart';
 
 void main() {
   final bad = throwsA(isA<FormatException>());
-  test('both documented JSON examples can be installed as content', () {
-    final doc = File('docs/DATABASE_SCHEMA.md').readAsStringSync();
-    final examples = RegExp(r'```json\s*([\s\S]+?)```').allMatches(doc);
-    final packs = examples.map((m) => ContentPack.decode(m[1]!)).toList();
-    expect(packs.map((p) => p.items.length), [5, 3]);
-    for (final pack in packs) {
-      final name = pack.isQuiz ? 'quiz' : 'words';
-      final file = File('docs/GAME_RULES/examples/$name.json');
-      expect(ContentPack.decode(file.readAsStringSync()).json, pack.json);
-      final plugin = pack.build(1);
-      plugin.validateOptions(plugin.metadata.defaults, '1.0.1');
-    }
-  });
   test('round trip original content, attach to selected game, keep earlier versions immutable', () {
     for (final original in [ContentPack.quiz(), ContentPack.words()]) {
       final pack = ContentPack.decode(jsonEncode(original.json));

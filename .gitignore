@@ -11,3 +11,4 @@
 /apps/host_app/assets/.player-*/
 /tool/__pycache__/
 /apps/host_app/android/build/
+/build/game_sdk/

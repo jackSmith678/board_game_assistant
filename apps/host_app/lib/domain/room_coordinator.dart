@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
-import 'package:game_plugins/game_plugins.dart';
 import 'package:game_protocol/game_protocol.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
@@ -82,8 +81,7 @@ final class RoomCoordinator {
   GameCoordinator? _game;
   void Function()? _onTimedChange;
   final _departed = <String>{};
-  // Retain the v1 lobby identifier for existing clients. No plugin is enabled by default.
-  String get gameId => _plugin?.metadata.id ?? 'number_guess';
+  String? get gameId => _plugin?.metadata.id;
   bool get canStart =>
       _status == RoomStatus.waiting &&
       _plugin != null &&
@@ -518,6 +516,11 @@ final class RoomCoordinator {
   Json _snapshot(String? playerId, bool host) => {
     'status': status.name,
     'gameId': gameId,
+    if (_plugin != null) ...{
+      'gameName': _plugin.metadata.name,
+      'gameRules': _plugin.metadata.rules,
+      'minPlayers': _plugin.metadata.min,
+    },
     'hostMode': mode.name,
     'maxPlayers': capacity,
     'isLocked': locked,

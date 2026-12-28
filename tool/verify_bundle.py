@@ -1,4 +1,4 @@
-"""Compare the player bundle and signed examples with the platform build."""
+"""Compare the player bundle with the platform build."""
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -34,8 +34,9 @@ def verify(dist, actual, entry="index.html"):
         raise ValueError(f"Embedded files differ from {dist}: {changed}")
 
 
-def verify_examples(source, artifact):
-    verify(source, read_assets(artifact, "examples"), "relay.zip")
+def verify_no_examples(artifact):
+    if read_assets(artifact, "examples"):
+        raise ValueError("Games must not be embedded in platform builds")
 
 
 if __name__ == "__main__":
@@ -43,6 +44,5 @@ if __name__ == "__main__":
     assets = read_assets(build)
     apps = Path(__file__).resolve().parents[1] / "apps"
     verify(apps / "player_web/dist", assets)
-    verify_examples(apps / "host_app/assets/examples", build)
+    verify_no_examples(build)
     print(f"{build.name}: {len(assets)} embedded files match dist byte for byte")
-    print(f"{build.name}: signed example ZIPs match source byte for byte")

@@ -3,8 +3,9 @@ import 'dart:math';
 
 import 'package:game_core/game_core.dart';
 import 'package:game_models/game_models.dart';
-import 'package:game_plugins/game_plugins.dart';
 import 'package:test/test.dart';
+
+import 'legacy/game_plugins.dart';
 
 void main() {
   final denied = throwsA(isA<GameError>());
