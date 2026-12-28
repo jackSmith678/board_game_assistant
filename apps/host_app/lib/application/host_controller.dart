@@ -51,7 +51,7 @@ class HostController extends ChangeNotifier {
       }
       storageNotice = null;
       library = opened;
-      if (opened.damagedPackages) storageNotice = '部分游戏包校验失败，已跳过损坏版本。请重新导入。';
+      if (opened.damagedPackages) storageNotice = '部分游戏包无法加载，已跳过这些版本。请重新导入。';
     } on FormatException catch (e) {
       storageNotice = '${e.message}。请重试后再导入游戏。';
     } catch (_) {
@@ -113,6 +113,10 @@ class HostController extends ChangeNotifier {
       final package = library.currentGame;
       if (game == null || package == null) {
         problem = '请先导入并启用游戏包。';
+        return;
+      }
+      if (package.certificateExpired) {
+        problem = '当前游戏版本已过期，请安装更新的游戏包。';
         return;
       }
       if (capacity < game.metadata.min || capacity > game.metadata.max) {

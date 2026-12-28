@@ -7,6 +7,7 @@ import 'package:game_core/game_core.dart';
 
 import '../infrastructure/game_package.dart';
 import '../infrastructure/local_library.dart';
+import 'install_link.dart';
 
 enum InstallSource { file, link }
 
@@ -51,6 +52,8 @@ class _LibraryPageState extends State<LibraryPage> {
     setState(() => busy = true);
     try {
       await task();
+    } on UnverifiedGame catch (e) {
+      _notice('《${e.gameName}》（未验证）无法安装，请向发布者获取有效的游戏包。');
     } on FormatException catch (e) {
       _notice(e.message);
     } catch (_) {
@@ -83,7 +86,7 @@ class _LibraryPageState extends State<LibraryPage> {
     final m = game.metadata;
     if (!mounted ||
         !await _confirm(
-          '安装《${m.name}》 ${m.version}？\n${m.source} · ${m.min} 至 ${m.max} 人\n\n${m.rules}\n\n签名已验证。游戏会在本机运行脚本，请仅安装信任的内容。',
+          '安装《${m.name}》 ${m.version}？\n${m.source} · ${m.min} 至 ${m.max} 人\n\n${m.rules}\n\n游戏会在本机运行脚本，请仅安装信任的内容。',
         )) {
       return;
     }
@@ -104,30 +107,9 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Future<void> _url() async {
-    var value = '';
     final link = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('通过链接安装'),
-        content: TextField(
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(labelText: 'HTTPS 游戏包直链'),
-          onChanged: (v) => value = v,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, value),
-            child: const Text('下载并校验'),
-          ),
-        ],
-      ),
+      builder: (_) => const InstallLinkDialog(),
     );
     if (link != null) await _install(await GamePackage.download(link));
   }
@@ -255,13 +237,13 @@ class _LibraryPageState extends State<LibraryPage> {
             if (busy) const LinearProgressIndicator(),
             if (!lib.persistent) const Text('资料库暂不可用，请返回首页重试。'),
             Text('安装游戏包', style: Theme.of(context).textTheme.titleLarge),
-            const Text('支持已签名的 ZIP，最大 2 MiB。安装后可以离线游玩。'),
+            const Text('支持 ZIP 格式的游戏包，最大 2 MiB。安装后可以离线游玩。'),
             Wrap(children: [_button('导入 ZIP', _zip), _button('通过链接安装', _url)]),
             for (final game in lib.games) _entry(game),
             const SizedBox(height: 20),
             Text('备份与恢复', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            const Text('备份只包含游戏选择和启用状态。恢复前请先安装对应的签名 ZIP。游戏包、历史和玩家信息不在备份中。'),
+            const Text('备份只包含游戏选择和启用状态。恢复前请先安装对应的游戏包。游戏包、历史和玩家信息不在备份中。'),
             Wrap(
               children: [
                 _button('备份到文件', () => _save(lib.backup(), 'tongzhuo-backup')),

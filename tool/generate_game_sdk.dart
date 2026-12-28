@@ -23,6 +23,7 @@ final _sources = [
   'packages/game_core/lib/src/registry.dart',
   'packages/game_core/lib/src/coordinator.dart',
   'packages/game_runtime/lib/src/manifest.dart',
+  'packages/game_runtime/lib/src/developer_certificate.dart',
   'packages/game_runtime/lib/src/script_game.dart',
   for (final game in _templates)
     for (final file in GameManifest.files) 'games/$game/$file',

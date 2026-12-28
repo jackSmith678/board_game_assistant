@@ -176,6 +176,6 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -750));
     await tester.pumpAndSettle();
     await waitFor(find.text('清除全部历史'));
-    expect(find.textContaining('击掌接力 · 对局结束'), findsAtLeastNWidgets(2));
+    expect(find.textContaining('击掌接力（测试版） · 对局结束'), findsAtLeastNWidgets(2));
   });
 }

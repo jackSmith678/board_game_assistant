@@ -18,6 +18,17 @@ const manifest = {
   'entry': {'server': 'server/main.js', 'web': 'web/index.html'},
 };
 void main() {
+  test('test marker is applied once and leaves the game identity intact', () {
+    final marked = {...manifest, 'testBuild': true};
+    expect(GameManifest.parse(manifest).name, '击掌');
+    expect(GameManifest.parse(marked).name, '击掌（测试版）');
+    expect(GameManifest.parse(marked, testSigner: true).name, '击掌（测试版）');
+    expect(GameManifest.parse(marked).id, manifest['id']);
+    expect(
+      () => GameManifest.parse({...manifest, 'testBuild': 'true'}),
+      throwsFormatException,
+    );
+  });
   test('SDK rejects unsupported or unsafe packages', () {
     expect(GameManifest.parse(manifest).id, 'demo.relay');
     for (final patch in [

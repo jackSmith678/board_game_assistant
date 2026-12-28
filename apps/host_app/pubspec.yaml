@@ -24,6 +24,7 @@ dependencies:
   shelf_web_socket: ^3.0.0
   web_socket_channel: ^3.0.3
   qr_flutter: ^4.1.0
+  mobile_scanner: 7.5.0
   crypto: ^3.0.7
   game_models: ^0.1.0
   unorm_dart: ^0.3.4

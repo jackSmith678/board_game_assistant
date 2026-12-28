@@ -37,10 +37,10 @@ python3 -B -m unittest discover -s tool -p 'test_*.py'
 (cd apps/host_app && flutter test --no-pub --reporter expanded)
 
 if [ "$target" = android ] || [ "$target" = all ]; then
-  (cd apps/host_app && flutter build apk --release --dart-define=APP_ENV=production)
+  (cd apps/host_app && flutter build apk --release --dart-define=APP_ENV=production --dart-define="GAME_ROOT_PUBLIC_KEY=${GAME_ROOT_PUBLIC_KEY:-}")
   python3 tool/verify_bundle.py apps/host_app/build/app/outputs/flutter-apk/app-release.apk
 fi
 if [ "$target" = ios ] || [ "$target" = all ]; then
-  (cd apps/host_app && flutter build ios --release --no-codesign --dart-define=APP_ENV=production)
+  (cd apps/host_app && flutter build ios --release --no-codesign --dart-define=APP_ENV=production --dart-define="GAME_ROOT_PUBLIC_KEY=${GAME_ROOT_PUBLIC_KEY:-}")
   python3 tool/verify_bundle.py apps/host_app/build/ios/iphoneos/Runner.app
 fi

@@ -8,3 +8,4 @@ import 'package:game_models/game_models.dart';
 
 part 'src/manifest.dart';
 part 'src/script_game.dart';
+part 'src/developer_certificate.dart';

@@ -8,6 +8,12 @@ import 'package:cryptography/cryptography.dart';
 import 'package:game_core/game_core.dart';
 import 'package:game_runtime/game_runtime.dart';
 
+final class UnverifiedGame extends FormatException {
+  final String gameName;
+  UnverifiedGame(this.gameName, String reason)
+    : super('《$gameName》（未验证）\n$reason，未安装');
+}
+
 /// Only signed, bounded files can reach the runtime. ZIP paths are never
 /// used to decide where to write files or what HTTP resources to serve.
 final class GamePackage {
@@ -19,12 +25,20 @@ final class GamePackage {
   String get html => utf8.decode(_files[GameManifest.web]!);
   static const maxBytes = 2 * 1024 * 1024;
   static const _invalid = FormatException('游戏包损坏、文件超限或目录结构不符合 SDK 1.0');
-  static const _keys = {
-    'Ck0WB4Jx8d3bfDrX+4eP/NI8tNK0zO0cunHapKFyVSY=',
-    String.fromEnvironment('GAME_PUBLIC_KEY'),
-  };
+  static const _testSigner = 'Ck0WB4Jx8d3bfDrX+4eP/NI8tNK0zO0cunHapKFyVSY=';
+  static const _keys = {_testSigner, String.fromEnvironment('GAME_PUBLIC_KEY')};
 
-  static Future<GamePackage> download(String address) async {
+  bool get certified => _files.containsKey(DeveloperCertificate.path);
+  bool get certificateExpired {
+    final bytes = _files[DeveloperCertificate.path];
+    return bytes != null &&
+        DateTime.now().millisecondsSinceEpoch ~/ 1000 >=
+            DeveloperCertificate.decode(bytes).$1.expires;
+  }
+
+  static const _root = String.fromEnvironment('GAME_ROOT_PUBLIC_KEY');
+
+  static Uri downloadUri(String address) {
     final uri = Uri.tryParse(address.trim());
     if (uri == null ||
         uri.scheme != 'https' ||
@@ -33,6 +47,11 @@ final class GamePackage {
         uri.userInfo.isNotEmpty) {
       throw const FormatException('请使用不含身份信息或片段的 HTTPS 直链');
     }
+    return uri;
+  }
+
+  static Future<GamePackage> download(String address) async {
+    final uri = downloadUri(address);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8)
       ..autoUncompress = false;
@@ -77,7 +96,7 @@ final class GamePackage {
         InputMemoryStream(bytes),
         verify: true,
       )) {
-        final name = h.filename, limit = GameManifest.limits[name];
+        final name = h.filename, limit = GameManifest.archiveLimits[name];
         final mode = (h.externalFileAttributes >> 16) & 0xf000;
         if (limit == null ||
             files.containsKey(name) ||
@@ -109,8 +128,11 @@ final class GamePackage {
 
   static Future<GamePackage> open(Directory dir) async {
     final files = <String, List<int>>{};
-    for (final entry in GameManifest.limits.entries) {
+    for (final entry in GameManifest.archiveLimits.entries) {
       final file = File('${dir.path}/${entry.key}');
+      if (entry.key == DeveloperCertificate.path && !await file.exists()) {
+        continue;
+      }
       if (await file.length() > entry.value) throw _invalid;
       files[entry.key] = await file.readAsBytes();
     }
@@ -118,20 +140,27 @@ final class GamePackage {
   }
 
   static Future<GamePackage> _verify(Map<String, List<int>> files) async {
-    if (files.length != GameManifest.limits.length ||
-        files[GameManifest.signature]?.length != 64) {
-      throw _invalid;
+    if (!GameManifest.files.every(files.containsKey)) throw _invalid;
+    final signature = files[GameManifest.signature];
+    if (signature == null || signature.length != 64) throw _unverified(files);
+    final certificate = files[DeveloperCertificate.path];
+    DeveloperCertificate? developer;
+    if (certificate != null) {
+      if (_root.isEmpty) throw _unverified(files, '未配置官方根公钥');
+      try {
+        final (cert, sig) = DeveloperCertificate.decode(certificate);
+        if (!await _valid(_root, cert.message, sig)) {
+          throw const FormatException();
+        }
+        developer = cert;
+      } on FormatException {
+        throw _unverified(files, '开发者证书无效');
+      }
     }
     final message = GameManifest.message(files);
-    for (final key in _keys.where((k) => k.isNotEmpty)) {
-      final sig = Signature(
-        files[GameManifest.signature]!,
-        publicKey: SimplePublicKey(
-          base64Decode(key),
-          type: KeyPairType.ed25519,
-        ),
-      );
-      if (!await Ed25519().verify(message, signature: sig)) continue;
+    final keys = developer == null ? _keys : {developer.key};
+    for (final key in keys.where((k) => k.isNotEmpty)) {
+      if (!await _valid(key, message, signature)) continue;
       final Object? raw;
       try {
         for (final path in GameManifest.files) {
@@ -141,13 +170,50 @@ final class GamePackage {
       } catch (_) {
         throw _invalid;
       }
-      return GamePackage._(GameManifest.parse(raw), files, key);
+      final meta = GameManifest.parse(raw, testSigner: key == _testSigner);
+      try {
+        developer?.check(meta, DateTime.now());
+      } on FormatException catch (e) {
+        throw _unverified(files, e.message);
+      }
+      return GamePackage._(meta, files, key);
     }
-    throw const FormatException('签名无效或发布者不受信任，未安装');
+    throw _unverified(files);
+  }
+
+  static Future<bool> _valid(
+    String key,
+    List<int> data,
+    List<int> signature,
+  ) async {
+    final bytes = base64Decode(key);
+    if (bytes.length != 32) return false;
+    return Ed25519().verify(
+      data,
+      signature: Signature(
+        signature,
+        publicKey: SimplePublicKey(bytes, type: KeyPairType.ed25519),
+      ),
+    );
+  }
+
+  static FormatException _unverified(
+    Map<String, List<int>> files, [
+    String reason = '签名无效或发布者不受信任',
+  ]) {
+    var name = '游戏包';
+    try {
+      name = GameManifest.parse(
+        jsonDecode(utf8.decode(files['manifest.json']!)),
+      ).name;
+    } on FormatException {
+      // Only display a name that passes the manifest text constraints.
+    }
+    return UnverifiedGame(name, reason);
   }
 
   Future<void> extract(Directory target) async {
-    for (final name in GameManifest.limits.keys) {
+    for (final name in _files.keys) {
       final file = File('${target.path}/$name');
       await file.parent.create(recursive: true);
       await file.writeAsBytes(_files[name]!, flush: true);

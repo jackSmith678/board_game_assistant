@@ -35,11 +35,17 @@ void main() {
     () async {
       final zip = await GamePackage.decode(await sample.readAsBytes());
       expect(zip.metadata.id, 'demo.relay');
+      expect(zip.metadata.name, '击掌接力（测试版）');
+      final update = await GamePackage.decode(
+        await File('../../games/relay-1.0.1.zip').readAsBytes(),
+      );
+      expect(update.metadata.name, zip.metadata.name);
       expect(zip.html, contains('击掌'));
       final dir = await Directory.systemTemp.createTemp();
       addTearDown(() => dir.delete(recursive: true));
       await zip.extract(dir);
       final again = await GamePackage.open(dir);
+      expect(again.metadata.name, zip.metadata.name);
       expect(again.html, zip.html);
       await File('${dir.path}/server/main.js').writeAsString('bad');
       await expectLater(GamePackage.open(dir), throwsFormatException);

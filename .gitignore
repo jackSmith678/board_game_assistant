@@ -12,3 +12,5 @@
 /tool/__pycache__/
 /apps/host_app/android/build/
 /build/game_sdk/
+
+/build/signed_games/

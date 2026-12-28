@@ -373,7 +373,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ? '正在加载游戏库…'
               : game == null
               ? (host.library.games.isEmpty
-                    ? '还没有游戏，请先导入签名游戏包。'
+                    ? '还没有游戏，请先导入游戏包。'
                     : '所有游戏已停用，请在游戏库中启用。')
               : '${game.name}  ·  ${game.min} 至 ${game.max} 人  ·  扫码入座',
           style: const TextStyle(color: Color(0xffd3ebe3), height: 1.6),

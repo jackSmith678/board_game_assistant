@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>扫描游戏包二维码，读取下载链接。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于检查局域网，让同一 Wi-Fi 或热点的朋友扫码进入你的房间并同步准备状态。</string>
 	<key>NSBonjourServices</key>

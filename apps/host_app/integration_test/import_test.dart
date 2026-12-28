@@ -71,6 +71,9 @@ void main() {
       ),
     );
     await waitFor(find.text('确认'));
+    expect(find.textContaining('签名'), findsNothing);
+    expect(find.textContaining('官方授权开发者'), findsNothing);
+    expect(find.textContaining('击掌接力（测试版）'), findsOneWidget);
     expect(lib.current, isNull);
     await tester.tap(find.text('确认'));
     await waitFor(find.text('已启用'));
@@ -81,7 +84,7 @@ void main() {
       find.byType(TextField),
       'http://example.invalid/game.zip',
     );
-    await tester.tap(find.text('下载并校验'));
+    await tester.tap(find.text('下载游戏包'));
     await waitFor(find.textContaining('HTTPS 直链'));
     expect(lib.games, hasLength(1));
   });
