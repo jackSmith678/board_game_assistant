@@ -3,10 +3,13 @@
   "name": "四川麻将·血战到底",
   "author": "同桌",
   "description": "四人一局，万筒条共108张。换三张、定缺，先打缺门，可碰杠不可吃。可自摸、点炮、一炮多响、抢杠胡。胡牌离场，三家胡牌或牌墙摸完结算。底分1，四番封顶，流局查花猪、查大叫、退税。",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "sdkVersion": "1.0",
   "minPlayers": 4,
   "maxPlayers": 4,
   "minutes": 15,
-  "entry": { "server": "server/main.js", "web": "web/index.html" }
+  "entry": {
+    "server": "server/main.js",
+    "web": "web/index.html"
+  }
 }

@@ -1,22 +1,35 @@
-const rounds = 12
+const rounds = 18
 const fare = 40
+const districts = ['港口', '花街', '山麓', '艺湾', '云岸', '星岛']
 const board = [
-  ['灯塔', 0],
-  ['鱼市', 120],
-  ['茶寮', 160],
-  ['船坞', 200],
-  ['漂流瓶', 0],
-  ['花街', 160],
-  ['书屋', 200],
-  ['陶坊', 240],
-  ['潮汐税', 0],
-  ['果园', 200],
-  ['画廊', 240],
-  ['帆港', 280],
-  ['漂流瓶', 0],
-  ['剧场', 240],
-  ['温泉', 280],
-  ['云酒店', 320],
+  ['灯塔', 0, 'start'],
+  ['鱼市', 120, 0],
+  ['茶寮', 160, 0],
+  ['船坞', 200, 0],
+  ['漂流瓶', 0, 'event'],
+  ['花市', 160, 1],
+  ['书屋', 200, 1],
+  ['陶坊', 240, 1],
+  ['航海站', 0, 'ticket'],
+  ['保险局', 0, 'shield'],
+  ['果园', 200, 2],
+  ['磨坊', 240, 2],
+  ['牧场', 280, 2],
+  ['潮汐税', 0, 'tax'],
+  ['商会', 0, 'bonus'],
+  ['画廊', 200, 3],
+  ['剧场', 240, 3],
+  ['乐坊', 280, 3],
+  ['漂流瓶', 0, 'event'],
+  ['温泉', 240, 4],
+  ['帆港', 280, 4],
+  ['云酒店', 320, 4],
+  ['保险局', 0, 'shield'],
+  ['航海站', 0, 'ticket'],
+  ['星塔', 240, 5],
+  ['夜市', 280, 5],
+  ['水族馆', 320, 5],
+  ['漂流瓶', 0, 'event'],
 ]
 const events = [
   ['渔获丰收', 120],
@@ -24,6 +37,9 @@ const events = [
   ['修补船帆', -80],
   ['风暴抢修', -120],
   ['捡到珍珠', 100],
+  ['海鸟救助', -60],
+  ['远洋订单', 200],
+  ['市集摆摊', 80],
 ]
 
 function step(e) {
@@ -35,7 +51,14 @@ function step(e) {
           turn: 0,
           phase: 'move',
           history: [],
-          seats: e.players.map((id) => ({ id, cash: 800, pos: 0, out: null })),
+          seats: e.players.map((id) => ({
+            id,
+            cash: 800,
+            pos: 0,
+            out: null,
+            tickets: 1,
+            shields: 0,
+          })),
           lots: board.map(() => ({ owner: null, level: 0 })),
         }
       : e.state
@@ -49,10 +72,16 @@ function step(e) {
   }
   function log(p, text, to = null) {
     s.history.unshift({ id: p.id, text, to })
-    s.history.length = Math.min(s.history.length, 6)
+    s.history.length = Math.min(s.history.length, 12)
   }
   const value = (i) => (board[i][1] * (s.lots[i].level + 1)) / 2
-  const rent = (i) => board[i][1] * [0, 0.4, 0.8, 1.2][s.lots[i].level]
+  function chain(i, id) {
+    if (!id || !board[i][1]) return 0
+    return s.lots.filter((l, j) => l.owner === id && board[j][2] === board[i][2] && j !== i).length
+  }
+  function rent(i, level = s.lots[i].level, id = s.lots[i].owner) {
+    return Math.round(board[i][1] * level * 0.4 * (1 + chain(i, id) * 0.25))
+  }
   const worth = (p) => s.lots.reduce((sum, l, i) => sum + (l.owner === p.id ? value(i) : 0), p.cash)
   function finish() {
     const ranking = active()
@@ -99,27 +128,36 @@ function step(e) {
       log(current, '破产离场')
     }
   }
-  function move(boat) {
-    const steps = boat ? 2 : random(6) + 1
+  function move(type, chosen) {
+    const boat = type === 'boat'
+    const steps = boat ? 2 : type === 'sail' ? chosen : random(6) + 1
+    if (type === 'sail') current.tickets--
     if (boat) current.cash -= fare
     current.pos += steps
     const lap = current.pos >= board.length
     current.pos %= board.length
     if (lap) current.cash += 200
     const i = current.pos
-    const [name, price] = board[i]
+    const [name, price, kind] = board[i]
     const l = s.lots[i]
     log(
       current,
-      (boat ? '乘船 −40' : '掷出 ' + steps + ' 点') + ' · ' + name + (lap ? ' · 过灯塔 +200' : ''),
+      (boat ? '乘船 −40' : type === 'sail' ? '航线卡 ' + steps + ' 格' : '掷出 ' + steps + ' 点') +
+        ' · ' +
+        name +
+        (lap ? ' · 过灯塔 +200' : ''),
     )
     if (price) {
       if (l.owner && l.owner !== current.id) {
-        pay(
-          Math.round(rent(i)),
-          name + '付租',
-          s.seats.find((p) => p.id === l.owner),
-        )
+        if (current.shields) {
+          current.shields--
+          log(current, '使用免租券 · 省下 ' + rent(i))
+        } else
+          pay(
+            rent(i),
+            name + '付租',
+            s.seats.find((p) => p.id === l.owner),
+          )
       } else if (l.level < 3) {
         const cost = l.owner ? price / 2 : price
         if (current.cash >= cost) {
@@ -128,8 +166,18 @@ function step(e) {
         }
         log(current, '资金不足，跳过投资')
       }
-    } else if (i === 8) pay(100, '潮汐税')
-    else if (i !== 0) {
+    } else if (kind === 'shield') {
+      current.shields++
+      log(current, '保险局 · 免租券 +1')
+    } else if (kind === 'ticket') {
+      current.tickets++
+      log(current, '航海站 · 航线卡 +1')
+    } else if (kind === 'bonus') {
+      const bonus = 80 + 40 * s.lots.filter((l) => l.owner === current.id).length
+      current.cash += bonus
+      log(current, '商会分红 +' + bonus)
+    } else if (kind === 'tax') pay(100, '潮汐税')
+    else if (kind === 'event') {
       const [label, amount] = events[random(events.length)]
       if (amount < 0) pay(-amount, label)
       else {
@@ -144,10 +192,22 @@ function step(e) {
     const type = auto ? (s.phase === 'move' ? 'roll' : 'pass') : e.type
     const invalid = { error: 'INVALID_ACTION' }
     if (!auto && e.playerId !== current.id) return { error: 'NOT_YOUR_TURN' }
-    if (!auto && Object.keys(e.params).length) return invalid
-    if (s.phase === 'move') {
+    const params = auto ? {} : e.params
+    if (type === 'sail') {
+      if (
+        s.phase !== 'move' ||
+        current.tickets < 1 ||
+        Object.keys(params).length !== 1 ||
+        !Number.isInteger(params.steps) ||
+        params.steps < 1 ||
+        params.steps > 6
+      )
+        return invalid
+      move(type, params.steps)
+    } else if (Object.keys(params).length) return invalid
+    else if (s.phase === 'move') {
       if (type !== 'roll' && !(type === 'boat' && current.cash >= fare)) return invalid
-      move(type === 'boat')
+      move(type)
     } else if (s.phase === 'invest') {
       const i = current.pos,
         l = s.lots[i]
@@ -175,16 +235,19 @@ function step(e) {
     else nextPhase = false
   } else if (e.kind === 'end') finish()
 
-  const tiles = board.map(([name, price], i) => {
+  const tiles = board.map(([name, price, kind], i) => {
     const { owner, level } = s.lots[i]
     return {
       name,
       price,
       owner,
       level,
-      rent: Math.round(rent(i)),
+      kind: price ? 'shop' : kind,
+      district: price ? districts[kind] : null,
+      bonus: chain(i, owner) * 25,
+      rent: rent(i),
       cost: level ? price / 2 : price,
-      nextRent: Math.round(price * 0.4 * (level + 1)),
+      nextRent: level === 3 ? null : rent(i, level + 1, owner || s.seats[s.turn].id),
     }
   })
   return {

@@ -2,11 +2,14 @@
   "id": "tongzhuo.bay_tycoon",
   "name": "海湾大富翁",
   "author": "同桌",
-  "description": "沿海湾顺时针经营店铺。免费掷骰，或花 40 乘船前进两格。买店、扩建并向来客收租，经过灯塔领 200。坚持到最后或在第 12 轮结束时拥有最多总资产即可获胜。",
-  "version": "1.0.0",
+  "description": "横屏环游 28 格海湾。掷骰、乘船或使用航线卡指定步数，买店扩建，同区连锁加租。可领取免租券和商会分红。最后一人或第 18 轮结束时总资产最高者胜。",
+  "version": "1.1.0",
   "sdkVersion": "1.0",
   "minPlayers": 2,
   "maxPlayers": 6,
-  "minutes": 15,
-  "entry": { "server": "server/main.js", "web": "web/index.html" }
+  "minutes": 20,
+  "entry": {
+    "server": "server/main.js",
+    "web": "web/index.html"
+  }
 }

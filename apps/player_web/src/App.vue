@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 
-import PackageBoard from './PackageBoard.vue'
+import MatchScreen from './MatchScreen.vue'
+import RoomActions from './RoomActions.vue'
 
 import { avatars, invitation, readSeat, requestId, timing } from './lobby'
 import { Realtime, ApiError } from './realtime'
@@ -26,7 +27,6 @@ const busy = ref(false)
 const connected = ref(false)
 const pending = ref(false)
 const note = ref('')
-const confirming = ref(false)
 let key = ''
 let connection: Realtime | undefined
 let first = location.hash ? invitation(location.href, location.origin) : ''
@@ -45,7 +45,6 @@ function end(reason: string) {
   connection = undefined
   connected.value = pending.value = false
   save(null)
-  confirming.value = false
   lobby.value = null
   summary.value = null
   key = ''
@@ -163,23 +162,11 @@ function resume() {
 }
 watch(
   () => lobby.value?.matchId,
-  () => {
-    confirming.value = false
-    window.scrollTo(0, 0)
-  },
+  () => window.scrollTo(0, 0),
 )
-watch(
-  () => lobby.value?.phaseId,
-  () => {
-    if (
-      lobby.value?.status === 'finished' ||
-      (lobby.value?.publicState as { speakerId?: string })?.speakerId === seat.value?.playerId ||
-      lobby.value?.phase === 'vote' ||
-      lobby.value?.phase === 'runoff'
-    )
-      window.scrollTo(0, 0)
-  },
-)
+function clearSeat() {
+  end('已清除本机记录。未释放的席位将保留至超时。')
+}
 function play(type: string, params: Record<string, unknown>) {
   connection?.play(type, params)
 }
@@ -234,23 +221,26 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <header><img src="/src/dice.svg" width="32" height="32" alt="" />同桌 <span>玩家端</span></header>
-  <div v-if="note" role="status" class="notice">{{ note }}</div>
-  <template v-if="seat">
-    <template v-if="lobby?.matchId">
-      <PackageBoard
-        v-if="connected"
-        :key="lobby.matchId"
-        :snapshot="lobby"
-        :me="seat.playerId"
-        :pending="pending || busy"
-        @play="play"
-      />
-      <p v-else class="notice">正在恢复游戏连接…</p>
-
-      <button v-if="!connected && note" :disabled="busy" @click="resume">立即重试</button>
-    </template>
-    <template v-else>
+  <MatchScreen
+    v-if="seat && lobby?.matchId"
+    :key="lobby.matchId"
+    :snapshot="lobby"
+    :seat="seat"
+    :connected="connected"
+    :pending="pending || busy"
+    :busy="busy"
+    :note="note"
+    @play="play"
+    @resume="resume"
+    @clear="clearSeat"
+    @leave="leave"
+  />
+  <div v-else class="lobby">
+    <header>
+      <img src="/src/dice.svg" width="32" height="32" alt="" />同桌 <span>玩家端</span>
+    </header>
+    <div v-if="note" role="status" class="notice">{{ note }}</div>
+    <template v-if="seat">
       <section class="hero">
         <small
           >房间 {{ seat.roomCode }} · {{ connected ? '已连接' : note ? '恢复中' : '连接中' }}</small
@@ -291,86 +281,68 @@ onUnmounted(() => {
         </summary>
         <p>{{ lobby.gameRules }}</p>
       </details>
+      <RoomActions
+        :busy="busy"
+        :can-clear="!connected && !!note"
+        @leave="leave"
+        @clear="clearSeat"
+      />
     </template>
-    <button v-if="!confirming" class="plain" :disabled="busy" @click="confirming = true">
-      离开房间
-    </button>
-    <div v-else class="panel">
-      <p>
-        {{
-          lobby?.matchId && lobby.status !== 'finished'
-            ? '离开后将永久出局，无法再恢复本局席位。'
-            : '离开后将释放席位，原会话失效。'
-        }}
-      </p>
-      <div class="row">
-        <button class="plain" @click="confirming = false">取消</button>
-        <button class="danger" :disabled="busy" @click="leave">确认离开</button>
-      </div>
-    </div>
-    <button
-      v-if="!connected && note"
-      class="plain"
-      :disabled="busy"
-      @click="end('已清除本机记录。未释放的席位将保留至超时。')"
-    >
-      清除本机记录
-    </button>
-  </template>
-  <template v-else>
-    <section class="hero">
-      <small>{{ summary ? '房间已确认' : '同一局域网 · 无需账号' }}</small>
-      <h1>{{ summary ? '房间 ' + summary.roomCode : '加入朋友的房间' }}</h1>
-      <p v-if="summary">
-        {{ summary.playerCount }} / {{ summary.maxPlayers }} 人已入座 ·
-        {{ summary.isLocked ? '已锁定' : '开放加入' }}
-      </p>
-      <p v-else>扫描房主的二维码，或输入二维码下方的 6 位数字。</p>
-    </section>
-    <form v-if="!summary" class="panel" @submit.prevent="verify">
-      <label for="code">6 位加入凭证</label>
-      <input
-        id="code"
-        v-model="code"
-        inputmode="numeric"
-        placeholder="6 位数字或粘贴邀请链接"
-        type="password"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        maxlength="512"
-        required
-      />
-      <button :disabled="busy">{{ busy ? '正在确认…' : '确认房间' }}</button>
-    </form>
-    <form v-else class="panel" @submit.prevent="join">
-      <label for="nickname">你的昵称</label>
-      <input
-        id="nickname"
-        v-model="nickname"
-        placeholder="输入 1 至 16 个字符"
-        maxlength="32"
-        autocomplete="off"
-        required
-      />
-      <fieldset>
-        <legend>选择头像</legend>
-        <div class="choices">
-          <button
-            v-for="(emoji, id) in avatars"
-            :key="id"
-            type="button"
-            :aria-label="emoji"
-            :aria-pressed="avatar === id"
-            @click="avatar = id"
-          >
-            {{ emoji }}
-          </button>
-        </div>
-      </fieldset>
-      <button :disabled="busy || !nickname.trim()">{{ busy ? '正在加入…' : '加入房间' }}</button>
-      <button type="button" class="plain" :disabled="busy" @click="end('')">更换房间</button>
-    </form>
-    <p class="hint">房间号用于核对。请仅在可信网络中加入。</p>
-  </template>
+    <template v-else>
+      <section class="hero">
+        <small>{{ summary ? '房间已确认' : '同一局域网 · 无需账号' }}</small>
+        <h1>{{ summary ? '房间 ' + summary.roomCode : '加入朋友的房间' }}</h1>
+        <p v-if="summary">
+          {{ summary.playerCount }} / {{ summary.maxPlayers }} 人已入座 ·
+          {{ summary.isLocked ? '已锁定' : '开放加入' }}
+        </p>
+        <p v-else>扫描房主的二维码，或输入二维码下方的 6 位数字。</p>
+      </section>
+      <form v-if="!summary" class="panel" @submit.prevent="verify">
+        <label for="code">6 位加入凭证</label>
+        <input
+          id="code"
+          v-model="code"
+          inputmode="numeric"
+          placeholder="6 位数字或粘贴邀请链接"
+          type="password"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          maxlength="512"
+          required
+        />
+        <button :disabled="busy">{{ busy ? '正在确认…' : '确认房间' }}</button>
+      </form>
+      <form v-else class="panel" @submit.prevent="join">
+        <label for="nickname">你的昵称</label>
+        <input
+          id="nickname"
+          v-model="nickname"
+          placeholder="输入 1 至 16 个字符"
+          maxlength="32"
+          autocomplete="off"
+          required
+        />
+        <fieldset>
+          <legend>选择头像</legend>
+          <div class="choices">
+            <button
+              v-for="(emoji, id) in avatars"
+              :key="id"
+              type="button"
+              :aria-label="emoji"
+              :aria-pressed="avatar === id"
+              @click="avatar = id"
+            >
+              {{ emoji }}
+            </button>
+          </div>
+        </fieldset>
+        <button :disabled="busy || !nickname.trim()">{{ busy ? '正在加入…' : '加入房间' }}</button>
+        <button type="button" class="plain" :disabled="busy" @click="end('')">更换房间</button>
+      </form>
+      <p class="hint">房间号用于核对。请仅在可信网络中加入。</p>
+    </template>
+  </div>
 </template>

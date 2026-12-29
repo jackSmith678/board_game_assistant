@@ -41,8 +41,7 @@ onUnmounted(() => window.removeEventListener('message', receive))
 iframe {
   display: block;
   width: 100%;
-  height: clamp(340px, 65vh, 600px);
+  height: 100%;
   border: 0;
-  border-radius: 20px;
 }
 </style>

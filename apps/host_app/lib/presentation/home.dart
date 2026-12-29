@@ -11,6 +11,7 @@ import '../application/host_controller.dart';
 import '../infrastructure/lobby_server.dart';
 import 'library_page.dart';
 import 'match_board.dart';
+import 'package_board.dart';
 
 const _green = Color(0xff124d42);
 const _muted = Color(0xff45675d);
@@ -224,6 +225,34 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final server = host.server;
       final view = server?.room.hostSnapshot();
       final matchId = view?['matchId'];
+      if (server != null && view != null && matchId is String) {
+        return MatchBoard(
+          key: ValueKey(matchId),
+          roomCode: server.room.code,
+          snapshot: view,
+          notices: _notices(),
+          networkHelp: _networkHelp(),
+          onPause: () => _act(server.pause),
+          onResume: () => _act(server.resume),
+          onReturn: () => _act(server.returnToLobby),
+          onClose: _close,
+          onFinish: () async {
+            if (await _confirm('结束本局？', '游戏将立即结算，房间会保留。', '确认结束') &&
+                mounted &&
+                host.server == server &&
+                server.room.hostSnapshot()['matchId'] == matchId) {
+              _act(server.finish);
+            }
+          },
+          child: PackageBoard(
+            html: server.gameHtml!,
+            snapshot: view,
+            me: server.room.hostPlayerId,
+            onPlay: (action) =>
+                _act(() => server.hostPlay(matchId, view['phaseId'], action)),
+          ),
+        );
+      }
       return PopScope(
         canPop: server == null,
         onPopInvokedWithResult: (popped, _) {
@@ -235,11 +264,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 540),
                 child: SingleChildScrollView(
-                  key: ValueKey((
-                    server,
-                    matchId,
-                    view?['status'] == 'finished',
-                  )),
+                  key: ValueKey(server),
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,73 +301,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         ],
                       ),
                       _gap,
-                      if (host.storageNotice != null) ...[
-                        Text(host.storageNotice!, style: _caption),
-                        _gap,
-                      ],
-                      if (host.problem != null) ...[
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(host.problem!, style: _caption),
-                        ),
-                        _gap,
-                      ],
-                      if (server == null)
-                        ..._setup()
-                      else if (matchId != null)
-                        MatchBoard(
-                          snapshot: view!,
-                          gameHtml: server.gameHtml!,
-                          me: server.room.hostPlayerId,
-                          onPlay: (action) => _act(
-                            () => server.hostPlay(
-                              matchId,
-                              view['phaseId'],
-                              action,
-                            ),
-                          ),
-                          onPause: () => _act(server.pause),
-                          onResume: () => _act(server.resume),
-                          onReturn: () => _act(server.returnToLobby),
-                          onFinish: () async {
-                            if (await _confirm(
-                                  '结束本局？',
-                                  '游戏将立即结算，房间会保留。',
-                                  '确认结束',
-                                ) &&
-                                mounted &&
-                                host.server == server &&
-                                server.room.hostSnapshot()['matchId'] ==
-                                    matchId) {
-                              _act(server.finish);
-                            }
-                          },
-                        )
-                      else
-                        ..._lobby(server),
-                      _gap,
-                      const Text(
-                        '请在可信 Wi-Fi 或热点内使用。房主需保持应用在前台。无法互访时，请检查访客网络或 AP 隔离。',
-                        style: _caption,
-                      ),
-                      if (Platform.isIOS) ...[
-                        Wrap(
-                          children: [
-                            TextButton(
-                              onPressed: _probing ? null : () => _probe(),
-                              child: Text(_probing ? '正在检查…' : '检查本地网络权限'),
-                            ),
-                            TextButton(
-                              onPressed: _probing
-                                  ? null
-                                  : () => _probe(settings: true),
-                              child: const Text('打开设置'),
-                            ),
-                          ],
-                        ),
-                        if (_permission != null)
-                          Text(_permission!, style: _caption),
-                      ],
+                      ..._notices(),
+                      if (server == null) ..._setup() else ..._lobby(server),
+                      ..._networkHelp(),
                     ],
                   ),
                 ),
@@ -353,6 +314,40 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       );
     },
   );
+  List<Widget> _notices() => [
+    if (host.storageNotice != null) ...[
+      Text(host.storageNotice!, style: _caption),
+      _gap,
+    ],
+    if (host.problem != null) ...[
+      Semantics(liveRegion: true, child: Text(host.problem!, style: _caption)),
+      _gap,
+    ],
+  ];
+
+  List<Widget> _networkHelp() => [
+    _gap,
+    const Text(
+      '请在可信 Wi-Fi 或热点内使用。房主需保持应用在前台。无法互访时，请检查访客网络或 AP 隔离。',
+      style: _caption,
+    ),
+    if (Platform.isIOS) ...[
+      Wrap(
+        children: [
+          TextButton(
+            onPressed: _probing ? null : () => _probe(),
+            child: Text(_probing ? '正在检查…' : '检查本地网络权限'),
+          ),
+          TextButton(
+            onPressed: _probing ? null : () => _probe(settings: true),
+            child: const Text('打开设置'),
+          ),
+        ],
+      ),
+      if (_permission != null) Text(_permission!, style: _caption),
+    ],
+  ];
+
   List<Widget> _setup() {
     final game = host.library.current?.metadata;
     final ready = !host.busy && !_loadingGames && host.library.persistent;

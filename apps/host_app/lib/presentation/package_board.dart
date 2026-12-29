@@ -175,20 +175,16 @@ class _PackageBoardState extends State<PackageBoard>
 
   @override
   Widget build(BuildContext context) {
-    if (_failed) return const Text('游戏界面未能加载，请结束本局后重试。');
-    return SizedBox(
-      height: 380,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (_controller != null) WebViewWidget(controller: _controller!),
-            if (!_ready) const Center(child: CircularProgressIndicator()),
-            if (_hidden) const ColoredBox(color: Colors.white),
-          ],
-        ),
-      ),
+    if (_failed) {
+      return const Center(child: Text('游戏界面未能加载，请从平台菜单结束本局后重试。'));
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_controller != null) WebViewWidget(controller: _controller!),
+        if (!_ready) const Center(child: CircularProgressIndicator()),
+        if (_hidden) const ColoredBox(color: Colors.white),
+      ],
     );
   }
 }

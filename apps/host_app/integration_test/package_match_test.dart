@@ -96,6 +96,8 @@ void main() {
   ) async {
     final lib = await LocalLibrary.open();
     await installFixture(lib);
+    final game = lib.current!.metadata;
+    final seats = 3.clamp(game.min, game.max);
     await lib.close();
     app.main();
     Future<void> waitFor(Finder finder) async {
@@ -116,7 +118,7 @@ void main() {
 
     await tester.pumpAndSettle();
     await waitFor(find.text('玩家页面已就绪'));
-    await waitFor(find.text('6 人'));
+    await waitFor(find.text('${6.clamp(game.min, game.max)} 人'));
     for (final playing in [true, false]) {
       final peers = <WebSocket>[];
       try {
@@ -134,13 +136,42 @@ void main() {
           fields.singleWhere((v) => v.startsWith('http://')),
         ).port;
         if (playing) await press('准备');
-        for (var i = playing ? 1 : 0; i < 3; i++) {
+        for (var i = playing ? 1 : 0; i < seats; i++) {
           peers.add(await _join('http://127.0.0.1:$port', pin, i));
         }
         await waitFor(find.textContaining('全部就绪'));
         await press('开始游戏');
+        await waitFor(find.byType(WebViewWidget));
+        final screen = MediaQuery.of(tester.element(find.byType(Scaffold)));
+        final size = tester.getSize(find.byType(WebViewWidget));
+        expect(
+          size.width,
+          closeTo(screen.size.width - screen.padding.horizontal, 1),
+        );
+        expect(
+          size.height,
+          closeTo(screen.size.height - screen.padding.vertical, 1),
+        );
+        expect(find.text('关闭房间'), findsNothing);
+        expect(find.text('返回大厅'), findsNothing);
+        final menu = find.byTooltip('平台菜单');
+        await waitFor(menu);
         if (playing) {
-          await waitFor(find.byType(WebViewWidget));
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          await press('暂停游戏');
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          await press('继续游戏');
+        }
+        // The relay fixture has a single tap action. Other fixtures exercise
+        // the platform's manual settlement without depending on their HTML.
+        if (game.id != 'demo.relay') {
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          await press('结束本局');
+          await press('确认结束');
+        } else if (playing) {
           final web = tester
               .widget<WebViewWidget>(find.byType(WebViewWidget))
               .platform
@@ -159,6 +190,8 @@ void main() {
             }
           }
         }
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
         await waitFor(find.text('返回大厅'));
         await press('返回大厅');
         expect(find.text('全部就绪，开局后将锁定本局名单。'), findsNothing);
@@ -176,6 +209,6 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -750));
     await tester.pumpAndSettle();
     await waitFor(find.text('清除全部历史'));
-    expect(find.textContaining('击掌接力（测试版） · 对局结束'), findsAtLeastNWidgets(2));
+    expect(find.textContaining('${game.name} · 对局结束'), findsAtLeastNWidgets(2));
   });
 }

@@ -9,7 +9,7 @@ body {
     16px/1.55 system-ui,
     sans-serif;
 }
-main {
+.lobby {
   margin: auto;
   max-width: 520px;
   padding: max(22px, env(safe-area-inset-top)) 20px 46px;

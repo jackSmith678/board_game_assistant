@@ -16,7 +16,6 @@
         sans-serif;
     }
     main {
-      max-width: 620px;
       margin: auto;
       background: radial-gradient(ellipse at 50% 25%, #156456, transparent 74%);
       padding: 5px 7px 14px;
@@ -125,7 +124,7 @@
     }
     #hand {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(14, minmax(0, 1fr));
       gap: 6px 4px;
       padding: 4px 0;
     }
@@ -288,9 +287,235 @@
       font-size: 13px;
       line-height: 1.6;
     }
-    @media (max-height: 420px) {
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+    }
+    main {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100vmax;
+      height: 100vmin;
+      max-width: none;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    dialog {
+      position: fixed;
+      inset: 50% auto auto 50%;
+      margin: 0;
+      transform: translate(-50%, -50%);
+      width: min(88vmax, 490px);
+      max-width: none;
+      max-height: 88vmin;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    @media (orientation: portrait) {
+      main {
+        transform-origin: top left;
+        transform: translateX(100vw) rotate(90deg);
+      }
+      dialog {
+        transform: translate(-50%, -50%) rotate(90deg);
+      }
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(58px, 1fr) auto auto;
+      grid-template-areas: 'header header' 'seats seats' 'center details' 'status controls' 'hand hand';
+      gap: 5px 10px;
+      padding: 6px 10px 10px;
+      background: radial-gradient(ellipse at 47% 35%, #197063, #08433b 73%);
+    }
+    header {
+      grid-area: header;
+      justify-content: flex-start;
+      gap: 14px;
+      padding-right: 52px;
+    }
+    header b {
+      font-size: clamp(16px, 2.3vmax, 23px);
+    }
+    header #table {
+      margin-left: auto;
+    }
+    header button {
+      padding: 6px 16px;
+    }
+    #seats {
+      grid-area: seats;
+      margin: 0 50px 0 0;
+      gap: 7px;
+    }
+    .seat {
+      padding: 5px 7px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 3px;
+      align-items: center;
+      font-size: clamp(12px, 1.9vmax, 18px);
+    }
+    .seat strong {
+      text-align: left;
+    }
+    .seat small {
+      font-size: clamp(11px, 1.65vmax, 16px);
+      color: #dfefde;
+    }
+    .river {
+      grid-column: 1/-1;
+      display: flex;
+      gap: 3px;
+      justify-content: center;
+      align-items: center;
+      min-height: clamp(26px, 8vmin, 42px);
+    }
+    .river .mini {
+      height: clamp(24px, 7vmin, 36px);
+      width: clamp(18px, 3vmax, 27px);
+      font-size: 12px;
+      box-shadow: 0 2px #beb996;
+    }
+    .river .mini em {
+      font-size: 13px;
+    }
+    .river .mini svg {
+      height: 65%;
+    }
+    .river .mini sub {
+      font-size: 8px;
+    }
+    .river:empty:before {
+      content: '暂无弃牌';
+      font-size: 11px;
+      color: #9bc4b7;
+      font-weight: 400;
+    }
+    #center {
+      grid-area: center;
+      height: auto;
+      background: #0b4b403d;
+      border: 1px solid #9cc7a448;
+      border-radius: 15px;
+      overflow: auto;
+    }
+    #center strong {
+      font-size: clamp(16px, 2.6vmax, 28px);
+    }
+    #center small {
+      font-size: clamp(12px, 1.7vmax, 18px);
+    }
+    #status {
+      grid-area: status;
+      border: 0;
+      font-size: clamp(13px, 1.85vmax, 18px);
+    }
+    #hint {
+      overflow-wrap: anywhere;
+    }
+    #hand {
+      grid-area: hand;
+      align-self: end;
+      gap: clamp(2px, 0.55vmax, 7px);
+    }
+    #hand .tile {
+      height: clamp(41px, min(8.4vmax, 19vmin), 100px);
+      font-size: clamp(17px, 3vmax, 32px);
+    }
+    #hand .tile em {
+      font-size: clamp(18px, 3.3vmax, 36px);
+    }
+    #hand .tile svg {
+      max-width: 90%;
+    }
+    #hand .tile sub {
+      font-size: clamp(10px, 1.6vmax, 16px);
+    }
+    #hand .tile.new {
+      transform: translateY(-3px);
+      box-shadow:
+        0 3px #d39a37,
+        inset 0 0 0 2px #f2b74b;
+    }
+    #controls {
+      grid-area: controls;
+      flex-wrap: nowrap;
+      padding: 2px 0;
+      min-height: 38px;
+    }
+    #controls button {
+      font-size: clamp(12px, 1.85vmax, 18px);
+      padding: 4px;
+      min-height: 36px;
+    }
+    #controls:has(button:nth-child(3)) {
+      grid-column: 1/-1;
+      justify-self: end;
+      min-width: 55%;
+    }
+    #status:has(+ #hand + #controls button:nth-child(3)) {
+      max-width: 60%;
+    }
+    #details {
+      grid-area: details;
+      overflow: auto;
+      padding: 6px 9px;
+      background: #06362e8c;
+      border-radius: 10px;
+    }
+    #details:empty {
+      display: none;
+    }
+    #moves {
+      padding: 0;
+      border: 0;
+      font-size: clamp(12px, 1.7vmax, 17px);
+      overflow-wrap: anywhere;
+    }
+    main.summary {
+      grid-template-areas: 'header header' 'seats seats' 'center details' 'status details' 'hand details';
+      grid-template-columns: 1fr 1.5fr;
+    }
+    main.summary #details {
+      padding: 0 12px;
+    }
+    @media (orientation: portrait) {
+      header {
+        padding: 0 8px;
+        justify-content: flex-end;
+        height: 44px;
+      }
+      header #table {
+        margin-left: 0;
+      }
+      #seats {
+        margin-right: 0;
+      }
+    }
+    @media (max-height: 349px) and (orientation: landscape),
+      (max-width: 365px) and (orientation: portrait) {
+      main {
+        gap: 3px 6px;
+        padding: 3px 7px 7px;
+      }
+      .seat {
+        padding: 3px;
+      }
       #hand .tile {
-        height: 43px;
+        height: clamp(39px, 16vmin, 53px);
+      }
+      #hand .tile em,
+      #hand .tile b {
+        font-size: 17px;
+      }
+      header {
+        font-size: 12px;
       }
     }
   </style>
@@ -513,6 +738,8 @@
     }
     function render() {
       const { phase, result, status } = view
+      $('main').classList.toggle('summary', !!result)
+
       const center = $('#center'),
         hint = $('#hint'),
         details = $('#details'),
@@ -543,6 +770,10 @@
             ? '第' + a.win.rank + '胡'
             : '缺' + faces[a.lack]
         add(b, 'small', tag + ' ' + plus(a.points))
+        if (!setup && !result) {
+          const recent = add(b, 'div', '', 'river')
+          for (const t of a.river.slice(-4)) tile(recent, t, 'mini')
+        }
         b.onclick = () => {
           showSheet('table')
           $('#content').children[i].scrollIntoView({ block: 'nearest' })
@@ -683,9 +914,20 @@
         } else add(controls, 'small', '点击玩家查看副露和弃牌')
         melds(details, mine.melds)
       }
+      if (setup) {
+        add(details, 'h3', exchange ? '换牌提示' : '定缺提示')
+        add(
+          details,
+          'div',
+          exchange
+            ? '点选同一花色的三张牌。再次点击可以取消选择。'
+            : '选定缺门后，手中有该花色时必须优先打出。',
+        )
+      }
       if (p.log.length) {
         const moves = add(details, 'div', '', 'panel')
         moves.id = 'moves'
+        add(moves, 'h3', '牌局动态')
         for (const l of p.log) add(moves, 'div', short(l.i) + ' · ' + l.text)
       }
     }
@@ -697,7 +939,7 @@
         data.status === 'playing' &&
         (data.privateState?.choices || data.privateState?.allowed)
       )
-        window.scrollTo(0, 0)
+        $('main').scrollTo(0, 0)
       if (changed || data.status !== 'playing') {
         selected = []
         if (
