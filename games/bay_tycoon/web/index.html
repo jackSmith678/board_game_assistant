@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>海湾大富翁</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f8f2e2;
+      color: #123e49;
+      font:
+        14px/1.4 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 510px;
+      margin: auto;
+      padding: 5px 6px 14px;
+    }
+    header,
+    .line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    header {
+      height: 30px;
+    }
+    header b {
+      font-size: 16px;
+      letter-spacing: 1px;
+    }
+    button {
+      border: none;
+      background: #124856;
+      color: white;
+      border-radius: 9px;
+      font: inherit;
+      font-weight: bold;
+      padding: 6px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    #rules {
+      background: transparent;
+      color: #176373;
+      font-size: 13px;
+    }
+    #board {
+      display: grid;
+      grid-template: repeat(5, 1fr) / repeat(5, 1fr);
+      gap: 3px;
+      height: clamp(266px, 78vh, 395px);
+      background: #125263;
+      border: 3px solid #125263;
+      border-radius: 15px;
+      overflow: hidden;
+    }
+    .tile {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: #fffaf0;
+      color: #173e44;
+      border-radius: 5px;
+      padding: 1px 0;
+      font-size: clamp(11px, 3.6vw, 15px);
+      line-height: 1.22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-top: 4px solid var(--band);
+    }
+    .tile small {
+      font-weight: 550;
+      font-size: 11px;
+      color: #435e62;
+    }
+    .special {
+      background: #d1efe6;
+    }
+    .here {
+      box-shadow: inset 0 0 0 2px #162d3a;
+      background: #ffe59b;
+    }
+    .tokens {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1px;
+    }
+    .token {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      background: var(--color);
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      font: bold 12px system-ui;
+      flex-shrink: 0;
+    }
+    .tokens .token {
+      width: clamp(11px, 3.7vw, 16px);
+      height: 14px;
+      font-size: 10px;
+    }
+    .crowded small {
+      display: none;
+    }
+    .crowded .tokens {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+    }
+    .crowded .token {
+      height: 12px;
+    }
+    #bay {
+      position: relative;
+      grid-area: 2/2/5/5;
+      background: linear-gradient(#abe2dc, #68bfbf);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    svg {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      inset: 0;
+    }
+    #actions {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-end;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px;
+      text-align: center;
+    }
+    #actions strong,
+    #actions span {
+      background: #fff9eae8;
+      border-radius: 7px;
+      padding: 3px;
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #actions button {
+      min-height: 32px;
+      font-size: 13px;
+    }
+    #actions .primary {
+      color: #273c39;
+      background: #ffcb54;
+      box-shadow: 0 2px 0 #935a23;
+    }
+    #latest {
+      font-size: 13px;
+      padding: 7px 0;
+      overflow-wrap: anywhere;
+    }
+    section {
+      border-top: 1px solid #ced3c5;
+      padding: 7px 0;
+    }
+    .line {
+      font-size: 13px;
+      padding: 4px 2px;
+    }
+    .line span:nth-child(2) {
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+    .line b {
+      font-variant-numeric: tabular-nums;
+    }
+    h3 {
+      margin: 2px 0 4px;
+      font-size: 14px;
+    }
+    p {
+      margin: 5px 0;
+      overflow-wrap: anywhere;
+    }
+    small {
+      color: #47676a;
+    }
+    dialog {
+      color: inherit;
+      width: min(90%, 365px);
+      border: none;
+      border-radius: 16px;
+      padding: 17px;
+      background: #fffaf0;
+      overflow-wrap: anywhere;
+    }
+    dialog::backdrop {
+      background: #082b3bac;
+    }
+    dialog button {
+      width: 100%;
+      margin-top: 10px;
+    }
+  </style>
+  <main>
+    <header><b>海湾大富翁</b><span id="round"></span><button id="rules">玩法 ?</button></header>
+    <div id="board">
+      <div id="bay">
+        <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <circle cx="141" cy="33" r="22" fill="#fff1b7" />
+          <path fill="#59aaa6" d="M0 68L29 41 56 63 75 51 109 80 166 45 200 67V100H0Z" />
+          <path fill="#34899a" d="M0 75Q46 66 100 77T200 72V200H0Z" />
+          <path fill="#f6d494" d="M-8 89Q36 51 94 84L108 92H0Z" />
+          <path d="M34 74L40 25H56L63 74Z" fill="#fff8e5" />
+          <path d="M39 35H57L59 45H38ZM36 55H60L62 65H35Z" fill="#da6046" />
+          <path d="M37 26V15L48 7 59 15V26Z" fill="#144551" />
+          <path d="M42 17H54V23H42Z" fill="#ffd564" />
+          <path d="M143 68L159 42V68ZM161 51L174 68H161Z" fill="#fff9df" />
+          <path d="M138 71H179L172 78H145Z" fill="#c8573c" />
+          <path
+            d="M8 103h27m75-16h25m26 6h17M54 113h34m51 10h44M3 144h61m19 13h44m21 27h37"
+            stroke="#99dcd6"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <path
+            d="M78 21q4-4 9 2 4-7 10-5m-6 19q4-4 8 1 3-5 8-4"
+            stroke="#215260"
+            fill="none"
+            stroke-width="2"
+          />
+        </svg>
+        <div id="actions" aria-live="polite"><strong>等待开局</strong></div>
+      </div>
+    </div>
+    <div id="latest"></div>
+    <section id="scores"></section>
+    <section id="log"></section>
+  </main>
+  <dialog>
+    <div id="info"></div>
+    <button id="close">知道了</button>
+  </dialog>
+  <script>
+    const $ = (s) => document.querySelector(s)
+    const colors = ['#ad392e', '#2151a2', '#117452', '#864298', '#9d5300', '#26323e']
+    const bands = ['#ed9967', '#70ad88', '#689bd3', '#b58ac1']
+    let view, p, clock
+    function add(parent, tag, text, cls = '') {
+      const el = document.createElement(tag)
+      el.className = cls
+      el.textContent = text
+      parent.appendChild(el)
+      return el
+    }
+    const name = (id) => view.players.find((x) => x.playerId === id)?.nickname ?? '已离开'
+    const index = (id) => p.seats.findIndex((x) => x.id === id)
+    function token(parent, id) {
+      const n = index(id)
+      add(parent, 'span', n + 1, 'token').style.setProperty('--color', colors[n])
+    }
+    function info(title, ...lines) {
+      const box = $('#info')
+      box.replaceChildren()
+      add(box, 'h3', title)
+      for (const line of lines) add(box, 'p', line)
+      $('dialog').showModal()
+    }
+    $('#close').onclick = () => $('dialog').close()
+    $('#rules').onclick = () =>
+      info(
+        '海湾经营指南',
+        '每人 800，顺时针前进。掷骰走 1～6 格，乘船付 40 固定走 2 格。经过或停在灯塔获得 200。',
+        '停在空店可以买下，回到自家店可按原价的一半扩建，最高 3 级。每级租金为店价的 40%。点击格子查看详情。',
+        '漂流瓶有随机收支，潮汐税扣 100。现金不足付账时，按投资额从低到高自动半价卖店，仍不足则破产。',
+        '每步限时 30 秒，超时自动掷骰或放弃投资。第 12 轮后按现金与店铺投资额之和排名，同分共享胜利。只剩一人时立即获胜。',
+      )
+    function inspect(t, i) {
+      if (!t.price)
+        return info(
+          t.name,
+          i === 0
+            ? '经过或停留，领取 200。'
+            : i === 8
+              ? '停留需支付 100。'
+              : '打开漂流瓶，随机获得 100～180 或损失 80～120。',
+        )
+      info(
+        t.name,
+        t.owner
+          ? name(t.owner) + ' · ' + t.level + ' 级 · 租金 ' + t.rent
+          : '空店 · 售价 ' + t.price,
+        '租金（1 / 2 / 3 级） ' + [1, 2, 3].map((x) => Math.round(t.price * 0.4 * x)).join(' / '),
+        '每次扩建 ' + t.price / 2 + '，最高 3 级。',
+      )
+    }
+    function action(label, type, disabled = false) {
+      const b = add(
+        $('#actions'),
+        'button',
+        label,
+        type === 'roll' || type === 'invest' ? 'primary' : '',
+      )
+      b.disabled = disabled || view.pending || view.status !== 'playing'
+      b.onclick = () => {
+        const { matchId, phaseId } = view
+        const m = { kind: 'play', matchId, phaseId, type, params: {} }
+        if (window.GameBridge) window.GameBridge.postMessage(JSON.stringify(m))
+        else parent.postMessage(m, '*')
+      }
+    }
+    function tick() {
+      if (clock && view.deadline)
+        clock.textContent =
+          ' · ' +
+          Math.max(0, Math.ceil((view.deadline - Date.now() - (view.serverOffsetMs || 0)) / 1000)) +
+          '秒'
+    }
+    setInterval(tick, 500)
+    function render() {
+      const box = $('#actions'),
+        scores = $('#scores'),
+        log = $('#log')
+      clock = null
+      box.replaceChildren()
+      scores.replaceChildren()
+      log.replaceChildren()
+      $('#latest').textContent = ''
+      document.querySelectorAll('.tile').forEach((el) => el.remove())
+      if (view.result?.aborted || !p?.tiles) return add(box, 'strong', '本局已中止')
+      const who = p.seats.find((x) => x.id === p.turn)
+      $('#round').textContent = '第 ' + p.round + ' / ' + p.rounds + ' 轮'
+      p.tiles.forEach((t, i) => {
+        const b = add(
+          $('#board'),
+          'button',
+          t.name,
+          'tile' + (!t.price ? ' special' : '') + (i === who?.pos ? ' here' : ''),
+        )
+        b.style.gridRow = i < 5 ? 1 : i < 9 ? i - 3 : i < 13 ? 5 : 17 - i
+        b.style.gridColumn = i < 5 ? i + 1 : i < 9 ? 5 : i < 13 ? 13 - i : 1
+        b.style.setProperty(
+          '--band',
+          t.owner ? colors[index(t.owner)] : t.price ? bands[Math.floor(i / 4)] : '#187b79',
+        )
+        const desc = t.owner
+          ? index(t.owner) + 1 + '号·' + t.rent
+          : t.price || (i === 0 ? '+200 →' : i === 8 ? '−100' : '机遇')
+        add(b, 'small', desc)
+        const chips = add(b, 'div', '', 'tokens')
+        for (const x of p.seats) if (!x.out && x.pos === i) token(chips, x.id)
+        if (chips.childElementCount > 3) b.classList.add('crowded')
+        b.onclick = () => inspect(t, i)
+      })
+      const mine = who && who.id === view.me
+      if (view.result) {
+        add(box, 'strong', '海湾首富')
+        if (view.result.winnerIds.length > 3)
+          add(box, 'span', view.result.winnerIds.length + ' 人并列第一')
+        else
+          for (const id of view.result.winnerIds)
+            add(box, 'span', name(id) + ' · ' + p.seats[index(id)].total)
+      } else if (view.status === 'paused') add(box, 'strong', '游戏已暂停')
+      else {
+        const label = add(box, 'strong', (mine ? '你' : name(who.id)) + ' · 现金 ' + who.cash)
+        clock = add(label, 'small', '')
+        tick()
+        const tile = p.tiles[who.pos]
+        if (!mine)
+          add(
+            box,
+            'span',
+            index(who.id) + 1 + ' 号正在' + (view.phase === 'move' ? '选择航线' : '考虑投资'),
+          )
+        else if (view.phase === 'move') {
+          action('掷骰出发', 'roll')
+          action(
+            '乘船去' + p.tiles[(who.pos + 2) % p.tiles.length].name + ' −' + p.fare,
+            'boat',
+            who.cash < p.fare,
+          )
+        } else {
+          add(box, 'span', tile.name + ' · 投资后租金 ' + tile.nextRent)
+          action((tile.owner ? '扩建' : '买入') + ' −' + tile.cost, 'invest')
+          action('放弃', 'pass')
+        }
+      }
+      const describe = (h) => name(h.id) + ' ' + h.text + (h.to ? ' → ' + name(h.to) : '')
+      $('#latest').textContent = p.history.length
+        ? describe(p.history[0])
+        : '从灯塔顺时针出发 · 点格子查看详情'
+      add(scores, 'h3', view.result ? '最终排名' : '资产榜')
+      for (const x of p.seats
+        .slice()
+        .sort((a, b) => Number(!!a.out) - Number(!!b.out) || b.total - a.total)) {
+        const row = add(scores, 'div', '', 'line')
+        token(row, x.id)
+        add(row, 'span', name(x.id) + (x.id === view.me ? '（你）' : ''))
+        if (!x.out)
+          add(
+            row,
+            'small',
+            '现金 ' + x.cash + ' · ' + p.tiles.filter((t) => t.owner === x.id).length + ' 店',
+          )
+        add(row, 'b', x.out || '总计 ' + x.total)
+      }
+      add(log, 'h3', '航海记录')
+      for (const h of p.history) add(log, 'p', describe(h))
+    }
+    window.addEventListener('message', ({ data }) => {
+      if (data?.kind !== 'snapshot') return
+      if (data.phaseId !== view?.phaseId) $('dialog').close()
+      view = data
+      p = data.publicState
+      render()
+    })
+  </script>
+</html>

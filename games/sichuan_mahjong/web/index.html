@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>四川麻将 · 血战到底</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #083f39;
+      color: #fff9e6;
+      font:
+        14px/1.35 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 620px;
+      margin: auto;
+      background: radial-gradient(ellipse at 50% 25%, #156456, transparent 74%);
+      padding: 5px 7px 14px;
+    }
+    button {
+      font: inherit;
+      font-weight: 650;
+      color: inherit;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      background: #26695d;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.52;
+    }
+    header,
+    .row,
+    #status,
+    #controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      justify-content: space-between;
+    }
+    header {
+      height: 30px;
+      font-size: 13px;
+    }
+    header b {
+      color: #ffe4a5;
+      font-size: 15px;
+      letter-spacing: 1px;
+    }
+    header button {
+      padding: 3px 7px;
+      background: #0b4039;
+      font-weight: 500;
+    }
+    #seats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      margin: 4px 0;
+    }
+    .seat {
+      font-size: 12px;
+      padding: 4px 2px;
+      border-radius: 8px;
+      background: #073e38a6;
+      border: 1px solid #7fae952e;
+      min-width: 0;
+    }
+    .seat strong,
+    .seat small {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .seat small {
+      font-size: 11px;
+      color: #c7e5d5;
+      font-weight: 500;
+    }
+    .active {
+      border-color: #f7c36b;
+      background: #226758;
+      color: #ffe39a;
+    }
+    .won {
+      background: #502d29;
+      color: #ffdfaf;
+    }
+    #center {
+      height: 55px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+    }
+    #center strong {
+      font-size: 17px;
+    }
+    #center small {
+      display: block;
+      color: #c4e5d9;
+      font-size: 12px;
+    }
+    #status {
+      font-size: 13px;
+      min-height: 27px;
+      border-top: 1px solid #ffffff27;
+    }
+    #timer {
+      font-variant-numeric: tabular-nums;
+      color: #ffdd88;
+      white-space: nowrap;
+    }
+    #hand {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px 4px;
+      padding: 4px 0;
+    }
+    .tile {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(120deg, #fffff9, #f3eedb);
+      color: #143d45;
+      box-shadow:
+        0 3px #beb996,
+        inset 0 0 0 1px #fff8df;
+      border-radius: 5px;
+      vertical-align: middle;
+      height: clamp(42px, 13vw, 57px);
+      min-width: 0;
+      padding: 2px;
+      font-size: 16px;
+      line-height: 1;
+      font-weight: 750;
+      user-select: none;
+    }
+    .tile:disabled {
+      opacity: 1;
+    }
+    .tile.dim {
+      opacity: 0.53;
+    }
+    .tile.picked {
+      background: #ffe499;
+      box-shadow:
+        0 3px #c88530,
+        inset 0 0 0 2px #ffb82d;
+      transform: translateY(-4px);
+    }
+    .tile.new:after {
+      content: '';
+      position: absolute;
+      right: 2px;
+      top: 2px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #da4e30;
+    }
+    .tile em {
+      font: 900 18px/1.03 serif;
+      color: #bd342a;
+    }
+    .tile svg {
+      width: 100%;
+      height: 75%;
+      max-width: 35px;
+    }
+    .tile sub {
+      font: bold 10px/1 system-ui;
+      color: #154979;
+    }
+    .tile.bamboo sub {
+      color: #006e44;
+    }
+    .mini {
+      width: 27px;
+      height: 37px;
+      font-size: 14px;
+    }
+    .mini em {
+      font-size: 16px;
+    }
+    .mini sub {
+      font-size: 9px;
+    }
+    .mini svg {
+      height: 23px;
+    }
+    .big {
+      width: 39px;
+      height: 48px;
+    }
+    #controls {
+      justify-content: center;
+      min-height: 46px;
+      flex-wrap: wrap;
+      padding: 6px 0 4px;
+    }
+    #controls button {
+      flex: 1;
+      min-height: 36px;
+      white-space: nowrap;
+      font-size: 14px;
+      padding: 6px;
+    }
+    .primary {
+      background: #ffd287;
+      color: #462e15;
+      box-shadow: 0 2px #ad7331;
+    }
+    .hu {
+      background: #c84632;
+      color: white;
+      box-shadow: 0 2px #843226;
+    }
+    #controls:empty,
+    #hand:empty {
+      display: none;
+    }
+    #controls small {
+      color: #c6dfd6;
+    }
+    #details {
+      font-size: 13px;
+      color: #cbe9dd;
+    }
+    h3,
+    p {
+      margin: 6px 0;
+      overflow-wrap: anywhere;
+    }
+    h3 {
+      color: #ffde9d;
+      font-size: 15px;
+    }
+    .panel {
+      padding: 8px 0;
+      border-top: 1px solid #ffffff26;
+    }
+    .tiles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px 3px;
+      margin: 4px 0 7px;
+    }
+    .tiles small {
+      margin: 0 3px;
+    }
+    dialog {
+      width: min(94%, 480px);
+      max-height: 87vh;
+      border: 1px solid #68988c;
+      background: #104b43;
+      color: #fff8e9;
+      border-radius: 13px;
+      padding: 13px;
+      font-size: 14px;
+    }
+    dialog::backdrop {
+      background: #001c1bba;
+    }
+    dialog .row {
+      position: sticky;
+      top: -13px;
+      background: #104b43;
+      padding: 4px 0;
+      z-index: 2;
+    }
+    #moves {
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    @media (max-height: 420px) {
+      #hand .tile {
+        height: 43px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b>血战到底</b><span id="wall"></span><button id="table">牌桌</button
+      ><button id="rules">规则</button>
+    </header>
+    <div id="seats"></div>
+    <div id="center">等待四人入座</div>
+    <div id="status"><span id="hint"></span><span id="timer"></span></div>
+    <div id="hand"></div>
+    <div id="controls"></div>
+    <div id="details"></div>
+  </main>
+  <dialog>
+    <div class="row"><b id="title"></b><button id="close">关闭</button></div>
+    <div id="content"></div>
+  </dialog>
+  <script>
+    const $ = (s) => document.querySelector(s)
+    const faces = '万筒条'
+    const rank = (t) => (t % 9) + 1
+    const suit = (t) => Math.floor(t / 9)
+    const label = (t) => rank(t) + faces[suit(t)]
+    const plus = (n) => (n > 0 ? '+' + n : String(n))
+    const kinds = { hidden: '暗杠', peng: '碰', open: '直杠', added: '补杠' }
+    let view,
+      p,
+      mine,
+      selected = [],
+      sheet = null
+    function add(parent, tag, text = '', cls = '') {
+      const el = document.createElement(tag)
+      el.className = cls
+      el.textContent = text
+      parent.appendChild(el)
+      return el
+    }
+    function tile(parent, t, cls = '', click = null) {
+      const b = add(parent, click ? 'button' : 'span', '', 'tile ' + cls)
+      if (t == null) {
+        b.textContent = '暗'
+        return b
+      }
+      b.setAttribute('aria-label', label(t))
+      if (click) b.onclick = click
+      const n = rank(t),
+        k = suit(t)
+      if (!k) {
+        add(b, 'b', '一二三四五六七八九'[n - 1])
+        add(b, 'em', '万')
+        return b
+      }
+      if (k === 2) b.classList.add('bamboo')
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      svg.setAttribute('viewBox', '0 0 36 36')
+      const positions = [
+        '',
+        '4',
+        '17',
+        '048',
+        '0268',
+        '02468',
+        '023568',
+        '0123568',
+        '01235678',
+        '012345678',
+      ][n]
+      for (const v of positions) {
+        const x = 6 + (v % 3) * 12,
+          y = 6 + Math.floor(v / 3) * 12
+        const color = +v === 4 || n === 1 ? '#c73c2d' : k === 2 || +v % 2 ? '#00714f' : '#20529c'
+        const shape = document.createElementNS(svg.namespaceURI, k === 1 ? 'circle' : 'rect')
+        const size = n === 1 ? 12 : n === 2 ? 5 : 4
+        const attrs =
+          k === 1
+            ? {
+                cx: x,
+                cy: y,
+                r: size,
+                stroke: color,
+                'stroke-width': n === 1 ? 5 : 3,
+                fill: 'none',
+              }
+            : {
+                x: x - (n === 1 ? 5 : 2.6),
+                y: y - (n === 1 ? 15 : 5),
+                width: n === 1 ? 10 : 5.2,
+                height: n === 1 ? 30 : 10,
+                rx: 2,
+                fill: color,
+              }
+        for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, value)
+        svg.appendChild(shape)
+      }
+      b.appendChild(svg)
+      add(b, 'sub', label(t))
+      return b
+    }
+    function name(i) {
+      const id = p.seats[i].id
+      return view.players.find((x) => x.playerId === id)?.nickname ?? '座位' + (i + 1)
+    }
+    function short(i) {
+      return p.seats[i].id === view.me ? '你' : Array.from(name(i)).slice(0, 5).join('')
+    }
+    function action(text, type, params = {}, style = 'primary', disabled = false) {
+      const b = add($('#controls'), 'button', text, style)
+      b.disabled = disabled || view.pending || view.status !== 'playing'
+      b.onclick = () => {
+        const { matchId, phaseId } = view
+        const m = { kind: 'play', matchId, phaseId, type, params }
+        if (window.GameBridge) window.GameBridge.postMessage(JSON.stringify(m))
+        else parent.postMessage(m, '*')
+      }
+    }
+    function group(parent, tiles) {
+      const row = add(parent, 'div', '', 'tiles')
+      for (const t of tiles) tile(row, t, 'mini')
+      return row
+    }
+    function melds(parent, ms) {
+      if (!ms.length) return
+      const row = group(parent, [])
+      for (const m of ms) {
+        add(row, 'small', kinds[m.kind])
+        tile(row, m.tile, 'mini')
+        add(row, 'small', m.kind === 'peng' ? '×3' : '×4')
+      }
+    }
+    function describeWin(w) {
+      return (
+        '第' +
+        w.rank +
+        '胡 · ' +
+        (w.self ? '自摸' : '接炮') +
+        label(w.tile) +
+        ' · ' +
+        w.labels.join('、') +
+        ' · ' +
+        w.amount +
+        '分/家'
+      )
+    }
+    function playerDetails(box, i, final = false) {
+      const a = p.seats[i]
+      const section = add(box, 'div', '', 'panel')
+      add(section, 'h3', i + 1 + '号 ' + name(i) + '　' + plus(a.points) + ' 分')
+      if (a.win) add(section, 'p', describeWin(a.win))
+      else if (a.ready != null)
+        add(section, 'p', a.pig ? '花猪' : a.ready ? '已听 · 最高 ' + a.ready + ' 分' : '未听牌')
+      if (final) group(section, view.result.hands[i])
+      const ms = mine && a.id === view.me ? mine.melds : a.melds
+      melds(section, ms)
+      if (!final) {
+        add(section, 'small', '手牌 ' + a.count + ' 张 · 弃牌 ' + a.river.length + ' 张')
+        group(section, a.river)
+      }
+    }
+    function showSheet(mode) {
+      sheet = mode
+      const box = $('#content')
+      box.replaceChildren()
+      $('#title').textContent = mode === 'rules' ? '本桌规则' : '牌桌 · 明牌与弃牌'
+      if (mode === 'rules') {
+        for (const [title, body] of [
+          [
+            '换三张 · 定缺',
+            '四人随机定庄，庄家 14 张，其余 13 张。先选同一花色的 3 张，随机统一方向交换，再各选一门定缺。有缺打缺，不能用缺门碰、杠、胡。',
+          ],
+          [
+            '血战到底',
+            '顺座摸打，只碰杠不吃。胡优先于杠碰，一炮可多响。过胡后到下次摸牌前不能接炮。单胡后由胡家下家摸，多响后由点炮者下家摸。已胡者离场，不再参与后续摸打和杠费。',
+          ],
+          [
+            '番型与分数',
+            '平胡 1 分，每番翻倍，最高 16 分。碰碰胡 1 番，七对、清一色、金钩钓各 2 番，金钩钓不叠加碰碰胡。每根、杠上花、杠上炮、抢补杠各加 1 番。自摸每家再加 1 分，仍封顶 16。',
+          ],
+          [
+            '杠分',
+            '直杠由放杠者付 2 分，暗杠每家付 2 分，补杠每家付 1 分。杠后打牌点炮，当次杠分转给胡家，多响均分，余分按座次分配。最后一张只可胡。',
+          ],
+          [
+            '流局与结算',
+            '三家胡牌或牌墙摸完结束。流局时花猪向每位非花猪付 16 分，其余未听者向每位听牌者赔最高可胡分。未听与花猪退还未转移的杠分。以总分排名。',
+          ],
+          [
+            '操作时限',
+            '响应 12 秒，其他操作 30 秒。超时自动换牌、定缺、优先胡牌，否则过或自动出牌。未胡玩家永久退出或房主提前结束时中止本局。',
+          ],
+        ]) {
+          add(box, 'h3', title)
+          add(box, 'p', body)
+        }
+      } else if (p?.seats) p.seats.forEach((a, i) => playerDetails(box, i))
+      if (!$('dialog').open) $('dialog').showModal()
+    }
+    $('#rules').onclick = () => showSheet('rules')
+    $('#table').onclick = () => showSheet('table')
+    $('#close').onclick = () => $('dialog').close()
+    $('dialog').onclose = () => {
+      sheet = null
+    }
+    function tick() {
+      const left = view?.deadline - Date.now() - (view?.serverOffsetMs || 0)
+      $('#timer').textContent =
+        view?.status === 'playing' && view.deadline
+          ? Math.max(0, Math.ceil(left / 1000)) + ' 秒'
+          : ''
+    }
+    setInterval(tick, 500)
+    function choose(i) {
+      if (view.phase === 'exchange') {
+        if (selected.includes(i)) selected = selected.filter((x) => x !== i)
+        else if (selected.length < 3) selected.push(i)
+      } else if (selected[0] === i) selected = []
+      else selected = [i]
+      render()
+    }
+    function render() {
+      const { phase, result, status } = view
+      const center = $('#center'),
+        hint = $('#hint'),
+        details = $('#details'),
+        controls = $('#controls')
+      for (const el of [center, hint, details, controls, $('#hand'), $('#seats'), $('#wall')])
+        el.replaceChildren()
+      tick()
+      if (status === 'paused') return add(center, 'strong', '对局已暂停')
+      if (result?.aborted) return add(center, 'strong', '本局已中止')
+      if (!p?.seats) return add(center, 'strong', '等待开局')
+      const exchange = phase === 'exchange',
+        setup = exchange || phase === 'lack'
+      $('#wall').textContent = '余 ' + p.remaining + ' 张'
+      p.seats.forEach((a, i) => {
+        const active = setup ? !a.submitted : phase === 'discard' && i === p.turn
+        const b = add(
+          $('#seats'),
+          'button',
+          '',
+          'seat' + (a.win ? ' won' : active ? ' active' : ''),
+        )
+        add(b, 'strong', (i === p.dealer ? '庄·' : '') + short(i))
+        const tag = setup
+          ? a.submitted
+            ? '就绪'
+            : '选择中'
+          : a.win
+            ? '第' + a.win.rank + '胡'
+            : '缺' + faces[a.lack]
+        add(b, 'small', tag + ' ' + plus(a.points))
+        b.onclick = () => {
+          showSheet('table')
+          $('#content').children[i].scrollIntoView({ block: 'nearest' })
+        }
+      })
+      if (result) {
+        const first = result.ranking[0]
+        add(
+          center,
+          'strong',
+          result.reason +
+            ' · ' +
+            (result.winnerIds.length > 1 ? '并列第一' : short(first.i) + ' 领先'),
+        )
+        hint.textContent = '最终排名'
+        for (const r of result.ranking) {
+          const a = p.seats[r.i]
+          const row = add(details, 'div', '', 'row panel')
+          const place = result.ranking.findIndex((x) => x.points === r.points) + 1
+          add(row, 'strong', place + ' · ' + short(r.i))
+          add(
+            row,
+            'small',
+            a.win
+              ? '第' + a.win.rank + '胡'
+              : a.pig
+                ? '花猪'
+                : a.ready
+                  ? '已听'
+                  : a.ready === 0
+                    ? '未听'
+                    : '未胡',
+          )
+          add(row, 'b', plus(r.points) + ' 分')
+        }
+        add(details, 'h3', '手牌与番型')
+        for (const r of result.ranking) playerDetails(details, r.i, true)
+        add(details, 'h3', '结算明细')
+        for (const l of result.ledger)
+          add(
+            details,
+            'p',
+            short(l.from) + ' → ' + short(l.to) + ' · ' + l.reason + ' ' + l.amount + ' 分',
+          )
+        if (!result.ledger.length) add(details, 'p', '本局无分数变动')
+        return
+      }
+      const mineSeat = p.seats.find((x) => x.id === view.me)
+      const myTurn = phase === 'discard' && p.seats[p.turn].id === view.me
+      const msg = add(center, 'div')
+      if (setup) {
+        add(
+          msg,
+          'strong',
+          (exchange ? '换三张' : '定缺') + ' · ' + p.seats.filter((a) => a.submitted).length + '/4',
+        )
+        if (!exchange && mine?.received) {
+          add(msg, 'small', ['', '下家换牌', '对家换牌', '上家换牌'][p.direction] + ' · 收到')
+          for (const t of mine.received) tile(center, t, 'mini')
+        } else add(msg, 'small', exchange ? '选三张同花色的牌' : '选择一门优先打完')
+      } else if (phase === 'claim') {
+        tile(center, p.claim.tile, 'big')
+        add(
+          msg,
+          'strong',
+          short(p.claim.from) + (p.claim.rob ? ' 补杠' : ' 打出') + label(p.claim.tile),
+        )
+        add(msg, 'small', mine?.choices ? '请响应' : '等待响应')
+      } else {
+        if (p.last) tile(center, p.last.tile, 'big')
+        add(msg, 'strong', myTurn ? '轮到你出牌' : short(p.turn) + ' 出牌中')
+        add(msg, 'small', p.log.length ? short(p.log[0].i) + ' ' + p.log[0].text : '庄家先出牌')
+      }
+      if (!mine || !mineSeat) hint.textContent = '旁观中 · 点击牌桌查看弃牌'
+      else {
+        const hand = mine.hand
+        hint.textContent = '你的手牌' + (mine.lack !== null ? ' · 缺' + faces[mine.lack] : '')
+        const selectable = exchange && !mine.selected
+        const picking = selectable || myTurn
+        hand.forEach((t, i) => {
+          const picked = selected.includes(i)
+          const enabled = selectable
+            ? hand.filter((x) => suit(x) === suit(t)).length >= 3 &&
+              (picked ||
+                !selected.length ||
+                (selected.length < 3 && suit(hand[selected[0]]) === suit(t)))
+            : myTurn && mine.allowed?.includes(t)
+          const drawn = myTurn && p.log.length > 0 && mine.drawn !== null && i === hand.length - 1
+          const b = tile(
+            $('#hand'),
+            t,
+            (picked ? 'picked ' : '') + (drawn ? 'new ' : '') + (picking && !enabled ? 'dim' : ''),
+            () => choose(i),
+          )
+          b.disabled = !enabled || view.pending
+          b.setAttribute('aria-pressed', String(picked))
+        })
+        if (mineSeat.win) {
+          hint.textContent = describeWin(mineSeat.win)
+          add(controls, 'small', '已胡牌，等待其他玩家完成血战')
+        } else if (selectable) {
+          action(
+            '确认换牌 · ' + selected.length + '/3',
+            'exchange',
+            { tiles: selected.map((i) => hand[i]) },
+            'primary',
+            selected.length !== 3,
+          )
+        } else if (phase === 'lack' && mine.lack === null) {
+          for (let k = 0; k < 3; k++)
+            action(
+              '缺' + faces[k] + ' (' + hand.filter((t) => suit(t) === k).length + ')',
+              'lack',
+              { suit: k },
+            )
+        } else if (setup) add(controls, 'small', '已提交，等待其他玩家')
+        else if (myTurn && mine.allowed) {
+          if (hand.some((t) => suit(t) === mine.lack)) hint.textContent += ' · 先打缺门'
+          if (mine.hu) action('自摸', 'hu', {}, 'hu')
+          for (const t of mine.kongs) action('杠' + label(t), 'gang', { tile: t })
+          const t = hand[selected[0]]
+          action(
+            t == null ? '选牌后打出' : '打出 ' + label(t),
+            'discard',
+            { tile: t },
+            'primary',
+            t == null,
+          )
+        } else if (phase === 'claim' && mine.choices) {
+          for (const type of mine.choices)
+            action(
+              { hu: '胡', gang: '杠', peng: '碰' }[type],
+              type,
+              {},
+              type === 'hu' ? 'hu' : 'primary',
+            )
+          action('过', 'pass', {}, '')
+        } else add(controls, 'small', '点击玩家查看副露和弃牌')
+        melds(details, mine.melds)
+      }
+      if (p.log.length) {
+        const moves = add(details, 'div', '', 'panel')
+        moves.id = 'moves'
+        for (const l of p.log) add(moves, 'div', short(l.i) + ' · ' + l.text)
+      }
+    }
+    window.addEventListener('message', ({ data }) => {
+      if (data?.kind !== 'snapshot') return
+      const changed = data.matchId !== view?.matchId || data.phaseId !== view?.phaseId
+      if (
+        changed &&
+        data.status === 'playing' &&
+        (data.privateState?.choices || data.privateState?.allowed)
+      )
+        window.scrollTo(0, 0)
+      if (changed || data.status !== 'playing') {
+        selected = []
+        if (
+          $('dialog').open &&
+          (sheet === 'table' ||
+            data.status !== 'playing' ||
+            data.privateState?.choices ||
+            data.privateState?.allowed)
+        )
+          $('dialog').close()
+      }
+      view = data
+      mine = data.privateState
+      p = data.publicState
+      render()
+      if (sheet === 'table' && $('dialog').open) showSheet('table')
+    })
+  </script>
+</html>
