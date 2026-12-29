@@ -82,10 +82,10 @@ void main() {
     await waitFor(find.byType(TextField));
     await tester.enterText(
       find.byType(TextField),
-      'http://example.invalid/game.zip',
+      'https://example.invalid/game.zip',
     );
     await tester.tap(find.text('下载游戏包'));
-    await waitFor(find.textContaining('HTTPS 直链'));
+    await waitFor(find.textContaining('HTTP 直链'));
     expect(lib.games, hasLength(1));
   });
 }

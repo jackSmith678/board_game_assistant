@@ -34,7 +34,7 @@ class _InstallLinkDialogState extends State<InstallLinkDialog> {
       input.text = value.trim();
       setState(() => error = null);
     } on FormatException {
-      setState(() => error = '二维码中没有有效的 HTTPS 游戏包链接');
+      setState(() => error = '二维码中没有有效的 HTTP 游戏包链接');
     }
   }
 
@@ -54,7 +54,7 @@ class _InstallLinkDialogState extends State<InstallLinkDialog> {
             if (error != null) setState(() => error = null);
           },
           decoration: InputDecoration(
-            labelText: 'HTTPS 游戏包直链',
+            labelText: 'HTTP 游戏包直链',
             errorText: error,
             errorMaxLines: 2,
           ),
@@ -108,7 +108,7 @@ class _ScanPageState extends State<_ScanPage> {
       errorBuilder: (_, _) => const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: Text('无法使用相机。请在系统设置中允许相机权限，或返回粘贴 HTTPS 链接。'),
+          child: Text('无法使用相机。请在系统设置中允许相机权限，或返回粘贴 HTTP 链接。'),
         ),
       ),
     ),

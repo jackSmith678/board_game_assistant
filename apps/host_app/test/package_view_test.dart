@@ -7,7 +7,7 @@ import 'package:host_app/presentation/library_page.dart';
 import 'package:host_app/presentation/package_board.dart';
 
 void main() {
-  testWidgets('the library offers local and HTTPS package installation', (
+  testWidgets('the library offers local and HTTP package installation', (
     tester,
   ) async {
     await tester.pumpWidget(

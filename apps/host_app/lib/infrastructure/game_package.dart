@@ -48,7 +48,7 @@ final class GamePackage {
         uri.host.isEmpty ||
         uri.hasFragment ||
         uri.userInfo.isNotEmpty) {
-      throw const FormatException('请使用不含身份信息或片段的 HTTPS 直链');
+      throw const FormatException('请使用不含身份信息或片段的 HTTP 直链');
     }
     return uri;
   }

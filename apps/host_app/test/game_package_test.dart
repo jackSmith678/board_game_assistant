@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_runtime/game_runtime.dart';
 import 'package:host_app/infrastructure/game_package.dart';
 
-// Test only. Route approved HTTPS requests to a local response fixture.
+// Test only. Route approved HTTP requests to a local response fixture.
 class _Transport implements HttpClient {
   _Transport(this.client, this.port);
   final HttpClient client;
@@ -14,7 +14,7 @@ class _Transport implements HttpClient {
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) {
-    expect(url.origin, 'https://packages.invalid');
+    expect(url.origin, 'http://packages.invalid');
     return client.getUrl(Uri.http('127.0.0.1:$port', url.path));
   }
 
@@ -110,12 +110,12 @@ void main() {
       await HttpOverrides.runZoned(
         () async {
           final game = await GamePackage.download(
-            'https://packages.invalid/game.zip',
+            'http://packages.invalid/game.zip',
           );
           expect(game.metadata.id, 'demo.relay');
           for (final path in ['redirect', 'bad.zip']) {
             await expectLater(
-              GamePackage.download('https://packages.invalid/$path'),
+              GamePackage.download('http://packages.invalid/$path'),
               throwsFormatException,
             );
           }
@@ -126,13 +126,13 @@ void main() {
     },
   );
   test(
-    'only explicit credential-free https download links are accepted',
+    'only explicit credential-free HTTP download links are accepted',
     () async {
       for (final url in [
-        'http://example.com',
+        'https://example.com',
         'file:///zip',
-        'https://u:p@example.com/',
-        'https://example.com/#token',
+        'http://u:p@example.com/',
+        'http://example.com/#token',
         'abc',
       ]) {
         await expectLater(GamePackage.download(url), throwsFormatException);
