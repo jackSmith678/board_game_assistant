@@ -8,7 +8,7 @@ abstract final class GameManifest {
     'manifest.json': 16384,
     server: 262144,
     web: 1048576,
-    signature: 64,
+    // signature: 64,
   };
   static const archiveLimits = {
     ...limits,
