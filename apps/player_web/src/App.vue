@@ -4,8 +4,9 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import MatchScreen from './MatchScreen.vue'
 import RoomActions from './RoomActions.vue'
 
-import { avatars, invitation, readSeat, requestId, timing } from './lobby'
+import { avatars, invitation, requestId, timing } from './lobby'
 import { Realtime, ApiError } from './realtime'
+import { seatStore } from './seatStore'
 import type { Identity, Snapshot, Timing } from './lobby'
 
 type Summary = {
@@ -14,8 +15,15 @@ type Summary = {
   playerCount: number
   maxPlayers: number
   isLocked: boolean
+  status: string
 }
-const storeKey = 'tongzhuo.lobby.v1'
+const store = seatStore(window)
+const persistence = ref<ReturnType<typeof store.save>>('memory')
+const recoveryHint = computed(() => {
+  if (persistence.value === 'browser') return '误关页面后，用这个浏览器重新打开原链接即可恢复席位。'
+  if (persistence.value === 'tab') return '浏览器仅允许在当前标签页保存席位。请保留此标签页。'
+  return '浏览器未允许保存席位。请勿刷新或关闭此页面。'
+})
 const code = ref('')
 const summary = ref<Summary | null>(null)
 const nickname = ref('')
@@ -31,20 +39,12 @@ let key = ''
 let connection: Realtime | undefined
 let first = location.hash ? invitation(location.href, location.origin) : ''
 if (location.hash) history.replaceState(null, '', location.pathname)
-function save(identity: Identity | null) {
-  seat.value = identity
-  try {
-    if (identity) sessionStorage.setItem(storeKey, JSON.stringify(identity))
-    else sessionStorage.removeItem(storeKey)
-  } catch {
-    if (identity) note.value = '浏览器未开启会话存储，刷新后可能需要重新加入。'
-  }
-}
-function end(reason: string) {
+function end(reason: string, reasonCode?: string) {
   connection?.stop()
   connection = undefined
   connected.value = pending.value = false
-  save(null)
+  if (seat.value) store.remove(seat.value, reasonCode)
+  seat.value = null
   lobby.value = null
   summary.value = null
   key = ''
@@ -53,10 +53,12 @@ function end(reason: string) {
   note.value = reason
 }
 
-function connect(recover: boolean) {
-  const saved = seat.value
-  if (!saved) return
+function connect(saved: Identity, recover: boolean) {
   connection?.stop()
+  key = ''
+  summary.value = null
+  seat.value = saved
+  persistence.value = store.save(saved)
   connection = new Realtime(saved, {
     open() {
       const url = new URL('/ws', location.href)
@@ -131,8 +133,14 @@ function verify() {
   }
   return run(async () => {
     const result = await api<Summary>('room', value)
-    key = value
     code.value = ''
+    // The host may have opened a different room at the same address.
+    const saved = store.load(result.roomId)
+    if (saved) {
+      await connect(saved, true)
+      if (seat.value) return
+    }
+    key = value
     summary.value = result
   })
 }
@@ -140,21 +148,24 @@ function join() {
   const room = summary.value
   if (!room || !nickname.value.trim()) return
   return run(async () => {
+    // Another tab may have joined while this form was open.
+    const saved = store.load(room.roomId)
+    if (saved) return connect(saved, true)
     const reply = await api<Identity & Timing>('join', key, {
       roomId: room.roomId,
       nickname: nickname.value,
       avatarId: avatar.value,
     })
-    save({
-      roomId: room.roomId,
-      roomCode: room.roomCode,
-      playerId: reply.playerId,
-      sessionToken: reply.sessionToken,
-      timing: timing(reply),
-    })
-    key = ''
-    summary.value = null
-    await connect(false)
+    await connect(
+      {
+        roomId: room.roomId,
+        roomCode: room.roomCode,
+        playerId: reply.playerId,
+        sessionToken: reply.sessionToken,
+        timing: timing(reply),
+      },
+      false,
+    )
   })
 }
 function resume() {
@@ -193,23 +204,18 @@ function online() {
 function restore(e: PageTransitionEvent) {
   if (e.persisted && seat.value) resume()
 }
-onMounted(async () => {
+onMounted(() => {
   document.addEventListener('visibilitychange', visibilityChanged)
   window.addEventListener('pageshow', restore)
   window.addEventListener('online', online)
   window.addEventListener('offline', offline)
-  try {
-    seat.value = readSeat(sessionStorage.getItem(storeKey))
-  } catch {
-    /* Private browsing may block storage. */
-  }
-  // A new invitation can reuse a tab that still holds a previous room's seat.
-  if (seat.value) await connect(true)
-  if (!seat.value && first) {
+  if (first) {
     code.value = first
-    verify()
+    first = ''
+    return verify()
   }
-  first = ''
+  const saved = store.load()
+  if (saved) return connect(saved, true)
 })
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', visibilityChanged)
@@ -230,6 +236,7 @@ onUnmounted(() => {
     :pending="pending || busy"
     :busy="busy"
     :note="note"
+    :recovery-hint="recoveryHint"
     @play="play"
     @resume="resume"
     @clear="clearSeat"
@@ -252,9 +259,7 @@ onUnmounted(() => {
         </p>
       </section>
       <section v-if="lobby" class="panel">
-        <p v-if="!connected" class="hint">
-          请保留此标签页，联网后会自动恢复原席位。以下为断线前的名单。
-        </p>
+        <p v-if="!connected" class="hint">联网后会自动恢复原席位。以下为断线前的名单。</p>
         <div class="row">
           <h2>本桌玩家</h2>
           <strong>{{ lobby.players.length }} / {{ lobby.maxPlayers }}</strong>
@@ -275,6 +280,7 @@ onUnmounted(() => {
         {{ me?.isReady ? '取消准备' : '准备' }}
       </button>
       <button v-else-if="note" :disabled="busy" @click="resume">立即重试</button>
+      <p class="hint">{{ recoveryHint }}</p>
       <details v-if="connected && lobby?.gameName" class="panel">
         <summary>
           {{ lobby.gameName }} · {{ lobby.minPlayers }} 至 {{ lobby.maxPlayers }} 人 · 查看玩法
@@ -294,7 +300,7 @@ onUnmounted(() => {
         <h1>{{ summary ? '房间 ' + summary.roomCode : '加入朋友的房间' }}</h1>
         <p v-if="summary">
           {{ summary.playerCount }} / {{ summary.maxPlayers }} 人已入座 ·
-          {{ summary.isLocked ? '已锁定' : '开放加入' }}
+          {{ summary.status !== 'waiting' ? '已开局' : summary.isLocked ? '已锁定' : '开放加入' }}
         </p>
         <p v-else>扫描房主的二维码，或输入二维码下方的 6 位数字。</p>
       </section>
@@ -314,6 +320,10 @@ onUnmounted(() => {
         />
         <button :disabled="busy">{{ busy ? '正在确认…' : '确认房间' }}</button>
       </form>
+      <section v-else-if="summary.status !== 'waiting'" class="panel">
+        <p>这个浏览器没有本房间的有效席位。请用入座时的浏览器打开原链接。</p>
+        <button class="plain" :disabled="busy" @click="end('')">更换房间</button>
+      </section>
       <form v-else class="panel" @submit.prevent="join">
         <label for="nickname">你的昵称</label>
         <input

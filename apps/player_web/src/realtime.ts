@@ -116,7 +116,7 @@ type Hooks = {
   open: () => WebSocket
   recover: (version: number) => Promise<Partial<Timing> & { playerId: string; roomId: string }>
   state: (s: { lobby: Snapshot | null; connected: boolean; pending: boolean; note: string }) => void
-  end: (message: string) => void
+  end: (message: string, code: string) => void
 }
 type Timer = ReturnType<typeof setTimeout>
 
@@ -204,16 +204,16 @@ export class Realtime {
     this.lobby = null
   }
 
-  private end(message: string) {
+  private end(code = 'SESSION_EXPIRED') {
     if (this.stopped) return
     this.stop()
-    this.hooks.end(message)
+    this.hooks.end(terminal(code) ?? expired, code)
   }
 
   private recoveryDeadline() {
     if (this.expires) return
     this.expires = Date.now() + this.policy.reconnectWindowMs
-    this.cutoff = setTimeout(() => this.end(expired), this.policy.reconnectWindowMs)
+    this.cutoff = setTimeout(() => this.end(), this.policy.reconnectWindowMs)
   }
 
   offline() {
@@ -244,7 +244,7 @@ export class Realtime {
     this.detach()
     this.recoveryDeadline()
     const left = this.expires - Date.now()
-    if (left <= 0) return this.end(expired)
+    if (left <= 0) return this.end()
     if (this.hidden) {
       this.emit('连接中断，返回页面后将自动恢复原席位。')
       return
@@ -263,7 +263,7 @@ export class Realtime {
 
   async start(recover: boolean) {
     if (this.stopped) return
-    if (this.expires && this.expires <= Date.now()) return this.end(expired)
+    if (this.expires && this.expires <= Date.now()) return this.end()
     this.detach()
     const attempt = this.generation
     this.emit(recover ? '正在恢复原席位…' : '')
@@ -273,7 +273,7 @@ export class Realtime {
         const reply = await this.hooks.recover(this.version)
         if (attempt !== this.generation) return
         if (reply.playerId !== this.identity.playerId || reply.roomId !== this.identity.roomId)
-          return this.end(expired)
+          return this.end()
         this.policy = timing(reply) ?? this.policy
       }
       const ws = this.hooks.open()
@@ -301,8 +301,7 @@ export class Realtime {
       }
     } catch (e) {
       if (attempt !== this.generation) return
-      const reason = e instanceof ApiError && terminal(e.code)
-      if (reason) this.end(reason)
+      if (e instanceof ApiError && terminal(e.code)) this.end(e.code)
       else this.lost()
     }
   }
@@ -364,14 +363,14 @@ export class Realtime {
     const p = m.payload
     switch (m.type) {
       case 'room.closed':
-        return this.end('房主已关闭房间')
+        return this.end('ROOM_CLOSED')
       case 'session.ended':
-        return this.end(terminal(String(p.reason)) ?? expired)
+        return this.end(String(p.reason))
       case 'session.reconnect_required':
         return this.lost()
       case 'session.error': {
-        const message = terminal(String(p.errorCode))
-        if (message) return this.end(message)
+        const code = String(p.errorCode)
+        if (terminal(code)) return this.end(code)
         if (!this.accepted) return this.lost()
         if (this.pending && m.requestId === this.pending) {
           this.pending = ''
@@ -381,7 +380,7 @@ export class Realtime {
       }
       case 'session.accepted':
         if (this.accepted || !this.hello || m.requestId !== this.hello) return
-        if (p.playerId !== this.identity.playerId) return this.end(expired)
+        if (p.playerId !== this.identity.playerId) return this.end()
         this.policy = timing(p)!
         this.accepted = true
         return
@@ -390,7 +389,7 @@ export class Realtime {
     if (acceptSnapshot(m, this.identity.roomId, this.version)) {
       const snapshot = p as Snapshot
       if (!snapshot.players.some((player) => player.playerId === this.identity.playerId))
-        return this.end(expired)
+        return this.end()
       if (
         this.lobby?.matchId !== snapshot.matchId ||
         this.lobby?.phaseId !== snapshot.phaseId ||

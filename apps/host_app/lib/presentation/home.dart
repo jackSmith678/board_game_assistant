@@ -5,13 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:game_common/game_common.dart';
 import 'package:game_models/game_models.dart';
 import 'package:game_protocol/game_protocol.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../application/host_controller.dart';
 import '../infrastructure/lobby_server.dart';
 import 'library_page.dart';
 import 'match_board.dart';
 import 'package_board.dart';
+import 'room_qr.dart';
 
 const _green = Color(0xff124d42);
 const _muted = Color(0xff45675d);
@@ -229,6 +229,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         return MatchBoard(
           key: ValueKey(matchId),
           roomCode: server.room.code,
+          invitation: host.invitation,
           snapshot: view,
           notices: _notices(),
           networkHelp: _networkHelp(),
@@ -547,18 +548,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
         if (link != null) ...[
           _gap,
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: QrImageView(
-                data: link,
-                size: 184,
-                padding: const EdgeInsets.all(13),
-                backgroundColor: Colors.white,
-                semanticsLabel: '扫码加入当前房间',
-              ),
-            ),
-          ),
+          RoomQr(link: link),
           const SizedBox(height: 10),
           SelectableText(
             host.base!,

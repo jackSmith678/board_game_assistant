@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:host_app/presentation/match_board.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 void main() {
   testWidgets('full-screen board stays mounted behind live platform controls', (
@@ -13,6 +14,7 @@ void main() {
         MaterialApp(
           home: MatchBoard(
             roomCode: '123456',
+            invitation: 'http://192.168.1.5:8080/#join=example',
             snapshot: {
               'gameName': '示例游戏',
               'gameRules': '依次操作',
@@ -58,6 +60,12 @@ void main() {
     await tap(menu);
     expect(find.text('房间 123456'), findsOneWidget);
     expect(find.text('关闭房间'), findsOneWidget);
+    expect(find.byType(QrImageView), findsNothing);
+    await tap(find.text('玩家重连'));
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('http://192.168.1.5:8080'), findsOneWidget);
+    expect(tester.element(find.byKey(game)), same(board));
+    await tap(find.text('玩家重连'));
     await tap(find.text('暂停游戏'));
     await show('paused');
     await tap(menu);

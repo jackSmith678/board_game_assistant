@@ -21,6 +21,7 @@ function fixture(t, recovery) {
   const sockets = [],
     states = [],
     ended = [],
+    endCodes = [],
     calls = []
   const rt = new Realtime(identity, {
     open() {
@@ -45,8 +46,9 @@ function fixture(t, recovery) {
     state(s) {
       states.push(s)
     },
-    end(reason) {
+    end(reason, code) {
       ended.push(reason)
+      endCodes.push(code)
     },
   })
   t.after(() => rt.stop())
@@ -61,7 +63,7 @@ function fixture(t, recovery) {
   }
   rt.start(false)
   auth(sockets[0])
-  return { rt, sockets, ended, calls, auth, last: () => states.at(-1), ws: sockets[0] }
+  return { rt, sockets, ended, calls, auth, endCodes, last: () => states.at(-1), ws: sockets[0] }
 }
 
 test('all v1 server envelopes decode, malformed and foreign frames fail closed', () => {
@@ -143,13 +145,14 @@ test('reconnect backoff is bounded by the original recovery window', async (t) =
   assert.equal(ended.length, 1)
   assert.match(ended[0], /扫码/)
 })
-test('replacement, kick, expiry or room closure stop recovery', async (t) => {
-  const { ws, calls, ended } = fixture(t)
+test('the replaced page stops recovery without revoking the new page’s seat', (t) => {
+  const { ws, calls, ended, endCodes } = fixture(t)
   ws.onmessage({ data: frame('session.ended') })
   ws.onclose()
   t.mock.timers.tick(200000)
   assert.equal(ended.length, 1)
   assert.equal(calls.length, 0)
+  assert.deepEqual(endCodes, ['SESSION_REPLACED'])
 })
 test('explicit reconnect hint clears pending action and revoked HTTP recovery ends immediately', async (t) => {
   const { rt, ws, ended, last, calls } = fixture(t, () => {

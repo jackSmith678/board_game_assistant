@@ -26,9 +26,11 @@ test('reject stale, wrong-room and wrong-protocol snapshots', () => {
   assert.equal(acceptSnapshot({ ...m, protocolVersion: 2 }, 'r', 1), false)
   assert.equal(acceptSnapshot(m, 'r', 3), true)
 })
-test('tab storage ignores malformed sessions and does not store invite keys', () => {
+test('stored identities ignore malformed sessions and never import invite keys', () => {
   assert.equal(readSeat('bad'), null)
   assert.equal(readSeat('{}'), null)
   const seat = { roomId: 'r', playerId: 'p', sessionToken: 's', roomCode: '146200' }
+  for (const bad of [{ sessionToken: 'bad\nheader' }, { playerId: ' ' }, { roomCode: 'wrong' }])
+    assert.equal(readSeat(JSON.stringify({ ...seat, ...bad })), null)
   assert.deepEqual(readSeat(JSON.stringify({ ...seat, joinToken: 'never' })), seat)
 })

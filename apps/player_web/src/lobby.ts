@@ -100,18 +100,21 @@ export function readSeat(value: string | null): Identity | null {
   try {
     const { roomId, playerId, sessionToken, roomCode, timing: stored } = JSON.parse(value ?? 'null')
     if (
-      [roomId, playerId, sessionToken, roomCode].every((v) => typeof v === 'string' && v.length > 0)
+      typeof roomCode === 'string' &&
+      /^[0-9]{6}$/.test(roomCode) &&
+      [roomId, playerId, sessionToken].every((v) => typeof v === 'string' && /^[\w-]+$/.test(v))
     ) {
+      const policy = stored && timing(stored)
       return {
         roomId,
         playerId,
         sessionToken,
         roomCode,
-        ...(stored && timing(stored) ? { timing: timing(stored) } : {}),
+        ...(policy ? { timing: policy } : {}),
       }
     }
   } catch {
-    /* An empty or damaged tab store cannot grant an identity. */
+    /* An empty or damaged record cannot grant an identity. */
   }
   return null
 }

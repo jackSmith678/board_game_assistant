@@ -12,6 +12,7 @@ const props = defineProps<{
   pending: boolean
   busy: boolean
   note: string
+  recoveryHint: string
 }>()
 const emit = defineEmits<{
   play: [type: string, params: Record<string, unknown>]
@@ -75,7 +76,8 @@ onUnmounted(() => {
     />
     <div v-else class="recovery" role="status">
       <h2>正在恢复游戏连接…</h2>
-      <p>{{ note || '请保留此标签页，联网后会自动恢复原席位。' }}</p>
+      <p>{{ note || '联网后会自动恢复原席位。' }}</p>
+      <p class="hint">{{ recoveryHint }}</p>
       <button v-if="note" :disabled="busy" @click="emit('resume')">立即重试</button>
     </div>
     <div v-if="connected && note" role="status" class="notice toast">{{ note }}</div>
@@ -110,6 +112,7 @@ onUnmounted(() => {
           <summary>查看玩法</summary>
           <p>{{ snapshot.gameRules }}</p>
         </details>
+        <p class="hint">{{ recoveryHint }}</p>
         <RoomActions
           v-if="opened"
           :busy="busy"

@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>数字炸弹</title>
+  <style>
+    :root {
+      --ink: #211f30;
+      --paper: #fffae9;
+      --gold: #ffcd38;
+      --red: #ff563b;
+      --edge: 3px solid var(--ink);
+      --gap: clamp(10px, 2vh, 20px);
+      font: 16px/1.35 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--gold);
+      -webkit-tap-highlight-color: transparent;
+    }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body {
+      margin: 0;
+      display: grid;
+      min-height: 100vh;
+      min-height: 100dvh;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 50% 26%, #fff89980, transparent 55%),
+        repeating-conic-gradient(from -6deg at 50% 26%, #fff5be35 0 12deg, transparent 12deg 25deg);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(#f48c20 1.4px, transparent 1.6px) 0 0 / 8px 8px;
+      mask-image: radial-gradient(ellipse at center, transparent 53%, black 100%);
+      -webkit-mask-image: radial-gradient(ellipse at center, transparent 53%, black 100%);
+    }
+    button {
+      font: inherit;
+      font-weight: 850;
+      color: inherit;
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      box-shadow: 0 3px var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 80ms, box-shadow 80ms;
+    }
+    button:enabled:active { transform: translateY(3px); box-shadow: none }
+    button:disabled { cursor: default }
+    button:focus-visible { outline: 3px solid #2563db; outline-offset: 2px }
+    button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round }
+    main {
+      position: relative;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 528px;
+      max-height: 1020px;
+      width: min(100vw, 510px);
+      padding: var(--gap) clamp(12px, 4.5vw, 22px) calc(var(--gap) + 6px);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) clamp(294px, 49vh, 456px);
+    }
+    header { display: flex; align-items: center; gap: 10px; z-index: 1 }
+    h1, h2, p, ol { margin: 0 }
+    h1 {
+      white-space: nowrap;
+      font-size: clamp(25px, 7.8vw, 36px);
+      font-weight: 1000;
+      letter-spacing: 1px;
+      -webkit-text-stroke: 1.5px;
+      text-shadow: 2px 3px 0 var(--paper);
+      transform: skew(-10deg) rotate(-3deg);
+      margin: 0 auto 0 5px;
+    }
+    h1::after {
+      display: inline-block;
+      content: "";
+      width: .68em;
+      height: .68em;
+      margin-left: .17em;
+      transform: skew(-15deg);
+      background: linear-gradient(90deg, var(--red) 35%, transparent 35% 52%, var(--red) 52% 75%, transparent 75% 88%, var(--red) 88%);
+    }
+    header button, #close { border-radius: 24px; width: 41px; height: 41px }
+    #log { width: auto; gap: 5px; padding: 0 12px; font-size: 14px; white-space: nowrap }
+    #log svg { width: 19px }
+    .stage {
+      min-height: 0;
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    #mascot { min-height: 0; flex: 1; width: 100%; max-height: 310px; overflow: visible }
+    #spark { transform-origin: 241px 28px; animation: flicker .6s alternate infinite ease-in-out }
+    #eyes { transform-origin: 180px 130px; animation: blink 4.8s infinite }
+    #bomb { transform-origin: 180px 204px; animation: rock 2.4s ease-in-out infinite alternate }
+    @keyframes rock { to { transform: rotate(-4deg) translateY(3px) } }
+    @keyframes flicker { to { transform: scale(1.14) rotate(18deg) } }
+    @keyframes blink { 0%, 45%, 49%, 100% { transform: scaleY(1) } 47% { transform: scaleY(.06) } }
+    @keyframes pop { from { transform: scale(.65) rotate(-12deg) } 65% { transform: scale(1.08) } }
+    #blast, #knocked { display: none }
+    .hit #blast, .hit #knocked { display: block }
+    .hit #eyes, .hit #spark, .hit #fuse { display: none }
+    .hit #mascot { animation: pop .45s both }
+    .hit #bomb, .paused * { animation-play-state: paused !important }
+    .panel {
+      width: 96%;
+      max-width: 392px;
+      margin-top: clamp(-24px, -2.4vh, -12px);
+      padding: 0 5%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 4vw, 24px);
+      background: #2d2b40;
+      border: 3px solid #181724;
+      box-shadow: inset 0 4px #49475a, 0 4px #171622;
+      color: var(--paper);
+      border-radius: 19px;
+      font-size: clamp(13px, 3.7vw, 16px);
+      height: clamp(60px, 9.6vh, 94px);
+      flex-shrink: 0;
+    }
+    .panel::before, .panel::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 100%;
+      background: #848198;
+      box-shadow: 0 1px 0 #181724;
+      left: 8px;
+    }
+    .panel::after { left: auto; right: 8px }
+    #label { color: var(--gold); font-weight: 850; text-align: center }
+    #count { display: block; font-size: .86em; color: #f1e8da; font-weight: 550; margin-top: 3px }
+    #range {
+      font: 1000 clamp(39px, min(13vw, 6.6vh), 66px)/1 Arial, sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1.5px;
+      -webkit-text-stroke: 1.2px;
+      white-space: nowrap;
+    }
+    #range span { color: var(--gold); font-size: .68em; vertical-align: .18em; margin: 0 .22em }
+    #feedback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: clamp(38px, 6.7vh, 60px);
+      flex-shrink: 0;
+      padding-top: 5px;
+      font-size: clamp(13px, 3.8vw, 17px);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0 }
+    #feedback .name { margin-right: 4px }
+    #feedback strong { margin-left: 8px; font-weight: 900 }
+    .hit .panel { background: #b92e22; box-shadow: inset 0 4px #ec5443, 0 4px var(--ink) }
+    .card, dialog {
+      background: var(--paper);
+      border: var(--edge);
+      border-radius: 26px;
+      box-shadow: 0 6px var(--ink), inset 0 -5px #f3e3c6;
+      color: var(--ink);
+      padding: clamp(12px, 2vh, 20px);
+    }
+    .card { min-height: 0; display: flex; flex-direction: column }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 1px clamp(7px, 1.4vh, 14px);
+      font-size: clamp(17px, 2.6vh, 23px);
+      font-weight: 900;
+    }
+    .status::before {
+      content: "";
+      width: 0;
+      height: 0;
+      border: .36em solid transparent;
+      border-right: 0;
+      border-left: .55em solid var(--red);
+    }
+    #timer {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font: 900 1em/1.3 Arial, sans-serif;
+      white-space: nowrap;
+    }
+    #timer svg { width: 1em; height: 1em; transform: rotate(-90deg) }
+    #dial { transition: stroke-dashoffset .2s linear }
+    .urgent #timer, #validation, .red { color: #bf281b }
+    #controls { flex: 1; display: grid; min-height: 0; grid-template-rows: 1.18fr 4fr; gap: clamp(9px, 1.65vh, 16px); padding-bottom: 7px }
+    .entry, #pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(7px, 1.1vh, 12px) }
+    output {
+      grid-column: 1 / 3;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 7px;
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      background: #f5edd9;
+      box-shadow: inset 0 3px #e4d8bf;
+      font: 900 clamp(26px, 4.2vh, 40px)/1 Arial, sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .06em;
+    }
+    output:empty::before {
+      content: "输入数字";
+      font: 650 clamp(14px, 2vh, 18px)/1 system-ui, sans-serif;
+      color: #776d63;
+    }
+    #validation { font: 750 12px/1.2 system-ui, sans-serif; letter-spacing: 0 }
+    #submit { gap: 5px; color: white; background: var(--red); font-size: clamp(16px, 2.6vh, 22px); box-shadow: inset 0 -4px #d43929, 0 3px var(--ink) }
+    #submit:disabled { background: #f69877; color: #763326; box-shadow: inset 0 -4px #e6805f, 0 3px var(--ink) }
+    #pad { grid-template-rows: repeat(4, 1fr); row-gap: clamp(9px, 1.45vh, 15px) }
+    #pad button { font: 900 clamp(21px, 3.3vh, 32px)/1 Arial, sans-serif; background: #fff; box-shadow: inset 0 -4px #e6e3de, 0 3px var(--ink) }
+    #pad .edit { font: 800 clamp(14px, 2.1vh, 18px)/1 system-ui, sans-serif; background: #ffe18a; box-shadow: inset 0 -4px #f3c761, 0 3px var(--ink) }
+    #pad button:active:enabled { box-shadow: none; background: #ffe7a2 }
+    #pad button:disabled { opacity: .62 }
+    #board { flex: 1; display: flex; flex-direction: column; min-height: 0 }
+    #caption { padding: 9px 0; font-size: 14px; font-weight: 700; border-top: 2px dashed #dbcdb6; color: #655e57 }
+    ol { padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none }
+    li { display: flex; align-items: center; gap: 10px; padding: clamp(8px,1.4vh,16px) 4px; border-top: 1px solid #e7dcc9; font-weight: 730 }
+    li b { display: grid; place-items: center; font: 800 14px/1 Arial,sans-serif; width: 27px; height: 27px; border-radius: 50%; background: #eee5d5; flex-shrink: 0 }
+    li.active b { background: var(--gold) }
+    li small { font-size: 13px; color: #6b635d; white-space: nowrap }
+    li strong { margin-left: auto; white-space: nowrap }
+    .tag { padding: 4px 9px; border-radius: 9px; background: #ffebaa; font-size: 14px }
+    #summary { margin-top: auto; padding: 10px 0 5px; font-size: 14px; font-weight: 750; text-align: center }
+    #scale { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: #766653; font: 800 13px/1 Arial, sans-serif }
+    #track { position: relative; flex: 1; height: 12px; background: #e3d9c5; border-radius: 6px }
+    #available { position: absolute; inset-block: 0; border-radius: 6px; background: var(--gold) }
+    #available::before { content: ""; position: absolute; top: -4px; left: 50%; width: 5px; height: 20px; border-radius: 3px; background: #cf3928; transform: translateX(-50%) }
+    dialog { width: min(90vw, 440px); max-height: 84vh; padding: 20px; overflow: auto }
+    dialog::backdrop { background: #211f3080 }
+    dialog h2 { font-size: 21px }
+    dialog header { justify-content: space-between; padding-bottom: 14px }
+    dialog p { margin: 12px 0 4px; line-height: 1.6 }
+    #records { max-height: 59vh }
+    @media (min-width: 760px) and (min-aspect-ratio: 1/1), (min-width: 530px) and (max-height: 540px) {
+      body { background-position: center; background-image: repeating-conic-gradient(from -6deg at 27% 53%, #fff5be3b 0 12deg, transparent 12deg 25deg) }
+      main {
+        width: min(100vw, 1050px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        column-gap: clamp(18px, 5vw, 55px);
+        max-height: 640px;
+        min-height: 314px;
+        padding: var(--gap) 64px calc(var(--gap) + 6px) 24px;
+      }
+      .card { grid-column: 2; grid-row: 1 / 3; padding: clamp(12px, 2vw, 22px) }
+      .stage { grid-column: 1; grid-row: 2 }
+      #mascot { max-height: min(310px, 26vw) }
+      .panel { height: clamp(56px, 15vh, 88px); width: 100%; gap: 14px; font-size: clamp(12px, 1.9vw, 16px) }
+      #range { font-size: clamp(34px, 5.5vw, 60px) }
+      h1 { font-size: clamp(24px, 3.6vw, 36px) }
+      #feedback { height: clamp(36px, 7.5vh, 62px); font-size: clamp(12px, 1.9vw, 17px) }
+    }
+    @media (max-height: 480px) {
+      main { column-gap: 16px; padding-left: 12px }
+      header { gap: 6px }
+      header button { width: 34px; height: 34px }
+      #log { padding: 0 8px; font-size: 12px }
+      .card { padding: 10px }
+      #submit { gap: 2px; font-size: 15px }
+      #submit svg { width: 16px }
+      #controls { gap: 8px }
+      .entry, #pad { gap: 8px 6px }
+      button, output { border-radius: 10px }
+      .status { font-size: 16px; margin-bottom: 6px }
+    }
+    @media (min-width: 530px) and (max-width: 670px) and (max-height: 540px) {
+      h1::after { display: none }
+      #log { font-size: 0; width: 34px; gap: 0; padding: 0 }
+      .panel { gap: 8px; padding: 0 12px }
+      #range { font-size: 31px }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important }
+    }
+  </style>
+</head>
+<body>
+  <main hidden>
+    <header>
+      <h1>数字炸弹</h1>
+      <button id="log" aria-label="猜数记录">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.6 7M12 7v5l3 2"/></svg>
+        记录
+      </button>
+      <button id="help" aria-label="玩法说明">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 8a4.5 4.5 0 1 1 7 3.6C13 12.5 12 13 12 15M12 19v.3" stroke-width="3"/></svg>
+      </button>
+    </header>
+    <section class="stage">
+      <svg id="mascot" viewBox="0 0 360 218" preserveAspectRatio="xMidYMax meet" fill="none" stroke="#211f30" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <g id="blast" fill="#ff6435">
+          <path d="M22 154l72-37-64-62 92 24-7-71 55 45 22-47 22 49 88-33-34 67 78-1-57 45 54 46-95-5-33 42-51-28-77 23 20-54Z"/>
+          <path fill="#fff28a" stroke="none" d="M68 145l54-28-50-44 75 28-14-56 45 38 14-46 28 49 55-38-31 69 66-15-53 34 41 26-67-9-47 40-42-28-39 19 29-50Z"/>
+        </g>
+        <path fill="#ff6937" d="M73 74 31 93l23 10-20 26 46-23-24-11Z"/>
+        <path fill="#ff6937" d="m287 134 49 10-20 11 21 23-47-16 19-13Z"/>
+        <path fill="#fffbea" d="M103 27q2 15 14 17-12 3-14 18-3-15-15-18 12-2 15-17Zm179 53q3 13 13 15-10 3-13 16-2-13-13-16 11-2 13-15ZM67 156q2 12 12 14-10 2-12 14-2-12-12-14 10-2 12-14Z" stroke-width="3"/>
+        <g id="bomb">
+          <g id="fuse">
+            <path d="M171 77C147 34 182 8 199 32S223 42 238 29" stroke-width="15"/>
+            <path d="M171 77C147 34 182 8 199 32S223 42 238 29" stroke="#ef9451" stroke-width="7"/>
+            <path d="M171 77C147 34 182 8 199 32S223 42 238 29" stroke="#ffe49c" stroke-width="7" stroke-dasharray="5 9"/>
+          </g>
+          <g id="spark">
+            <path d="m241 4 6 13 16-7-7 15 17 6-18 4 5 15-15-9-10 14-2-17-16 1 10-12-11-12 18 3Z" fill="#ff563b" stroke-width="3"/>
+            <path d="m241 15 3 10 11-1-8 7 3 9-10-6-8 5 3-10-7-6 10 2Z" fill="#fff8ac" stroke="none"/>
+            <path d="m271 9 7-5m-6 47 7 6m-62-51-6-5" stroke-width="4"/>
+          </g>
+          <g transform="rotate(-14 180 142)">
+            <rect x="156" y="46" width="48" height="39" rx="7" fill="#45465a" stroke-width="5"/>
+            <path d="M166 55v16" stroke="#9da3bb" stroke-width="6"/>
+            <path d="M193 52v18" stroke-width="8"/>
+          </g>
+          <circle cx="180" cy="144" r="82" fill="#36364b" stroke-width="5"/>
+          <path d="M113 186q104 32 136-82c38 75-49 169-136 82Z" fill="#242333" stroke="none"/>
+          <path d="M119 110q15-25 39-31" stroke="#64687f" stroke-width="12"/>
+          <path d="M119 108q8-13 17-18" stroke="#fff" stroke-width="6"/>
+          <circle cx="146" cy="84" r="3" stroke="none" fill="#fff"/>
+          <g id="eyes">
+            <g fill="#fff9e9" stroke-width="4">
+              <ellipse cx="149" cy="129" rx="20" ry="26"/>
+              <ellipse cx="207" cy="129" rx="20" ry="26"/>
+            </g>
+            <g fill="#211f30" stroke="none">
+              <ellipse cx="155" cy="133" rx="9" ry="15"/>
+              <ellipse cx="201" cy="133" rx="9" ry="15"/>
+            </g>
+            <path d="M151 127v1m46-1v1" stroke="#fff" stroke-width="5"/>
+            <path d="M125 111q14 0 25-16m55 0q11 16 27 16" stroke-width="7"/>
+          </g>
+          <path id="knocked" d="m138 117 22 24m-22 0 22-24m38 0 22 24m-22 0 22-24" stroke-width="9" stroke="#fff9e9"/>
+          <path d="m120 153 10 2m94 0 11-2" stroke="#ff8571" stroke-width="7"/>
+          <path d="M144 178q27-29 66-5c10 7 4 18-6 15q-25-9-52 1c-10 3-15-4-8-11Z" fill="#fff9e9"/>
+          <path d="m160 168 4 16m13-20 1 18m15-15-2 17" stroke-width="3"/>
+          <path d="M262 57C249 69 233 79 239 90c8 16 33 8 23-33Z" fill="#76deed"/>
+          <path d="m248 79-3 6" stroke="#fff" stroke-width="4"/>
+          <g fill="#fffbea" stroke-width="4">
+            <path d="M95 214c-7-20 5-31 16-31 6-12 24-11 29-2q16 1 17 16l-4 17Z"/>
+            <path d="M265 214c7-20-5-31-16-31-6-12-24-11-29-2q-16 1-17 16l4 17Z"/>
+          </g>
+          <path d="M112 184q-6 7-4 16m31-19q-8 6-6 17m115-14q6 7 4 16m-31-19q8 6 6 17"/>
+        </g>
+      </svg>
+      <div class="panel">
+        <div id="label"><span id="rangeTitle"></span><small id="count"></small></div>
+        <div id="range" aria-live="polite"></div>
+      </div>
+      <p id="feedback"></p>
+    </section>
+    <section class="card">
+      <div class="status" aria-live="polite">
+        <span class="name" id="turn"></span>
+        <span id="timer" aria-live="off">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="4" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke="#e0dac8"/>
+            <circle id="dial" cx="12" cy="12" r="10" stroke="#ff563b" stroke-dasharray="62.84"/>
+          </svg>
+          <span id="seconds"></span>
+        </span>
+      </div>
+      <div id="controls">
+        <div class="entry">
+          <output id="input" aria-label="已选数字"></output>
+          <button id="submit" disabled>确认<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke-width="3"/></svg></button>
+        </div>
+        <div id="pad">
+          <button>1</button><button>2</button><button>3</button>
+          <button>4</button><button>5</button><button>6</button>
+          <button>7</button><button>8</button><button>9</button>
+          <button class="edit" data-key="Escape">清空</button><button>0</button>
+          <button class="edit" data-key="Backspace" aria-label="退格">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9l-7-8Zm2 5 6 6m-6 0 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="board" hidden>
+        <p id="caption"></p>
+        <ol id="rows"></ol>
+        <div id="summary">
+          <div id="scale" aria-hidden="true">
+            1 <div id="track"><div id="available"></div></div> 100
+          </div>
+          <p id="notice"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="popup" aria-labelledby="title">
+    <header>
+      <h2 id="title"></h2>
+      <button id="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </header>
+    <div id="rules">
+      <p><b>避开炸弹</b>　炸弹藏在 1～100 之间。随机一人先猜，之后按座次轮流猜整数。范围两端都可以选。</p>
+      <p><b>缩小范围</b>　猜小了就排除这个数和所有更小的数，猜大了则排除这个数和所有更大的数。</p>
+      <p><b>留意时间</b>　每人 20 秒，超时自动猜中间数，遇到小数向下取整。只剩一个数时倒计时 5 秒。</p>
+      <p><b>猜中就输</b>　踩中炸弹的人输，其余在场玩家获胜。</p>
+    </div>
+    <ol id="records"></ol>
+    <p id="empty" hidden>还没有人猜数。</p>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const main = document.querySelector('main')
+    const hints = { low: '猜小了 ↑', high: '猜大了 ↓', hit: '踩中炸弹' }
+    let view,
+      digits = '',
+      sending = false,
+      retryTimer
+
+    function element(tag, text, className = '') {
+      const node = document.createElement(tag)
+      node.className = className
+      node.textContent = text
+      return node
+    }
+
+    function nameOf(id) {
+      if (id === view.me) return '你'
+      return view.players.find((p) => p.playerId === id)?.nickname || '已退出玩家'
+    }
+
+    function showHistory(list) {
+      const history = view.publicState.history || []
+      if (list === $('records')) $('empty').hidden = history.length > 0
+      list.replaceChildren()
+      for (let i = history.length - 1; i >= 0; i--) {
+        const { id, number, hint, auto } = history[i]
+        const row = document.createElement('li')
+        row.append(element('b', i + 1), element('span', nameOf(id), 'name'))
+        if (auto) row.append(element('small', '超时'))
+        row.append(element('strong', number), element('small', hints[hint], hint === 'hit' ? 'red' : ''))
+        list.append(row)
+      }
+    }
+
+    function showQueue() {
+      const { players, turn, history, low, high } = view.publicState
+      const start = players.indexOf(turn)
+      const order = players.slice(start).concat(players.slice(0, start))
+      $('caption').textContent = '猜数顺序 · ' + players.length + ' 人'
+      $('available').style.left = low - 1 + '%'
+      $('available').style.right = 100 - high + '%'
+      $('notice').textContent = '超时自动猜 ' + Math.floor((low + high) / 2)
+      $('rows').replaceChildren()
+      const latest = new Map(history.map((item) => [item.id, item]))
+      order.forEach((id, i) => {
+        const row = document.createElement('li')
+        row.append(element('b', i + 1), element('span', nameOf(id), 'name'))
+        if (!i) row.className = 'active'
+        if (i < 2) row.append(element('strong', i ? '下一位' : '猜数中', 'tag'))
+        else if (latest.has(id)) {
+          const last = latest.get(id)
+          row.append(element('strong', last.number), element('small', hints[last.hint]))
+        }
+        $('rows').append(row)
+      })
+    }
+
+    function render() {
+      const { publicState: p, result, status, me } = view
+      const paused = status === 'paused'
+      const mine = !result && me != null && p.turn === me
+      const hit = result?.loserId != null
+      const history = p.history || []
+      const last = history[history.length - 1]
+      const single = p.low === p.high
+      main.hidden = false
+      main.classList.toggle('paused', paused)
+      main.classList.toggle('hit', hit)
+      $('timer').hidden = !!result
+      $('controls').hidden = !mine
+      $('board').hidden = mine
+      $('scale').hidden = !!result
+      $('rangeTitle').textContent = hit ? '炸弹数字' : result ? '本局结束' : '可选范围'
+      $('count').textContent = result
+        ? '共猜 ' + history.length + ' 次'
+        : '剩 ' + (p.high - p.low + 1) + ' 个数'
+      $('range').textContent = hit ? result.bomb : (p.low ?? '—')
+      if (!hit && !single) $('range').append(element('span', '–'), p.high)
+
+      const note = $('feedback')
+      if (result) {
+        if (hit) {
+          note.replaceChildren(
+            element('span', nameOf(result.loserId), 'name'),
+            last.auto ? '超时，自动猜中了炸弹！' : '踩中了炸弹！',
+          )
+        } else if (result.aborted) {
+          note.textContent = '本局提前结束，不计胜负'
+        } else {
+          note.replaceChildren(element('span', nameOf(result.winnerIds[0]), 'name'), '留到最后，获胜！')
+        }
+        $('turn').textContent =
+          hit && me != null ? (me === result.loserId ? '挑战失败' : '你安全了！') : '本局结束'
+        $('caption').textContent = history.length ? '本局猜数记录' : '本局无人猜数'
+        $('notice').textContent = '再玩一局？房主可在平台菜单中返回大厅。'
+        showHistory($('rows'))
+      } else {
+        if (paused) note.textContent = '游戏已暂停，等待房主继续'
+        else if (single) note.textContent = '只剩一个数了！'
+        else if (!last) note.textContent = '两端都能选，猜中炸弹就输！'
+        else {
+          note.replaceChildren(
+            element('span', nameOf(last.id), 'name'),
+            (last.auto ? '超时自动猜了 ' : '猜了 ') + last.number,
+            element('strong', hints[last.hint]),
+          )
+        }
+        $('turn').textContent = mine ? '轮到你了' : nameOf(p.turn) + ' 正在猜数'
+        if (!mine) showQueue()
+      }
+      if ($('popup').open && !$('records').hidden) showHistory($('records'))
+      refreshInput()
+      updateTimer()
+    }
+
+    function updateTimer() {
+      if (!view || view.result) return
+      const p = view.publicState
+      const total = p.low === p.high ? 5000 : 20000
+      const left =
+        view.status === 'paused'
+          ? view.remainingMs
+          : view.deadline - Date.now() - (view.serverOffsetMs || 0)
+      const ms = Math.max(0, Math.min(left, total))
+      $('seconds').textContent = Math.ceil(ms / 1000) + 's'
+      $('dial').style.strokeDashoffset = 62.84 * (1 - ms / total)
+      main.classList.toggle('urgent', ms <= 5000)
+    }
+
+    function canPlay() {
+      return (
+        view &&
+        view.status === 'playing' &&
+        !view.result &&
+        view.me != null &&
+        view.me === view.publicState.turn &&
+        !view.pending &&
+        !sending
+      )
+    }
+
+    function refreshInput() {
+      const { low, high } = view.publicState
+      const valid = digits && Number(digits) >= low && Number(digits) <= high
+      $('input').textContent = digits
+      if (digits && !valid) {
+        const warning = element('span', Number(digits) > high ? '过大' : '过小')
+        warning.id = 'validation'
+        $('input').append(warning)
+      }
+      $('submit').disabled = !canPlay() || !valid
+      for (const button of $('pad').children) button.disabled = !canPlay() || low === high
+    }
+
+    function edit(key) {
+      if (!canPlay() || view.publicState.low === view.publicState.high) return
+      if (key === 'Backspace') digits = digits.slice(0, -1)
+      else if (key === 'Escape') digits = ''
+      else if (/^[0-9]$/.test(key) && digits.length < 3) digits = String(Number(digits + key))
+      refreshInput()
+    }
+
+    function submit() {
+      if (!canPlay() || $('submit').disabled) return
+      const action = {
+        kind: 'play',
+        matchId: view.matchId,
+        phaseId: view.phaseId,
+        type: 'guess',
+        params: { number: Number(digits) },
+      }
+      sending = true
+      refreshInput()
+      retryTimer = setTimeout(() => {
+        sending = false
+        refreshInput()
+      }, 1800)
+      if (window.GameBridge) window.GameBridge.postMessage(JSON.stringify(action))
+      else parent.postMessage(action, '*')
+    }
+
+    function openPopup(history) {
+      $('title').textContent = history ? '猜数记录' : '玩法说明'
+      $('rules').hidden = history
+      $('records').hidden = !history
+      $('empty').hidden = true
+      if (history) showHistory($('records'))
+      $('popup').showModal()
+      $('records').scrollTop = 0
+    }
+
+    $('log').onclick = () => openPopup(true)
+    $('help').onclick = () => openPopup(false)
+    $('close').onclick = () => $('popup').close()
+    $('submit').onclick = submit
+    for (const button of $('pad').children) {
+      button.onclick = () => edit(button.dataset.key || button.textContent)
+    }
+    window.addEventListener('keydown', (e) => {
+      if ($('popup').open || !canPlay() || e.metaKey || e.ctrlKey || e.altKey) return
+      if (/^[0-9]$/.test(e.key) || ['Backspace', 'Escape', 'Enter'].includes(e.key)) {
+        e.preventDefault()
+        if (e.key === 'Enter') submit()
+        else edit(e.key)
+      }
+    })
+    window.addEventListener('message', ({ data }) => {
+      if (data?.kind !== 'snapshot' || !data.publicState) return
+      if (!view || view.matchId !== data.matchId || view.phaseId !== data.phaseId) {
+        clearTimeout(retryTimer)
+        sending = false
+        $('rows').scrollTop = 0
+        const p = data.publicState
+        // Resuming changes the platform phase ID even when the same guess is still due.
+        if (
+          !view || view.matchId !== data.matchId ||
+          view.me !== data.me ||
+          view.publicState.turn !== p.turn ||
+          view.publicState.history?.length !== p.history?.length
+        ) {
+          digits = p.low != null && p.low === p.high ? String(p.low) : ''
+        }
+        if (data.result || p.turn === data.me) $('popup').close()
+      }
+      view = data
+      render()
+    })
+    setInterval(updateTimer, 200)
+  </script>
+</body>
+</html>

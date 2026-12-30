@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:game_protocol/game_protocol.dart';
 
+import 'room_qr.dart';
+
 /// 对局期间保持游戏页面挂载，平台操作只在抽屉里显示。
 class MatchBoard extends StatefulWidget {
   const MatchBoard({
@@ -16,12 +18,14 @@ class MatchBoard extends StatefulWidget {
     required this.onFinish,
     required this.onReturn,
     required this.onClose,
+    this.invitation,
     this.notices = const [],
     this.networkHelp = const [],
   });
 
   final Widget child;
   final String roomCode;
+  final String? invitation;
   final Json snapshot;
   final VoidCallback onPause, onResume, onFinish, onReturn, onClose;
   final List<Widget> notices, networkHelp;
@@ -170,6 +174,19 @@ class _MatchBoardState extends State<MatchBoard> {
                         ),
                     ],
                   ),
+                  if (widget.invitation case final link?)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('玩家重连'),
+                      childrenPadding: const EdgeInsets.only(bottom: 16),
+                      children: [
+                        const Text('误关页面的玩家可用入座时的浏览器扫码，或重新打开原地址恢复席位。'),
+                        const SizedBox(height: 12),
+                        RoomQr(link: link),
+                        const SizedBox(height: 8),
+                        SelectableText(Uri.parse(link).origin),
+                      ],
+                    ),
                   if (view['gameRules'] is String)
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,

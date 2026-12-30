@@ -2,12 +2,12 @@
   "id": "tongzhuo.bay_tycoon",
   "name": "海湾大富翁",
   "author": "同桌",
-  "description": "横屏环游 28 格海湾。掷骰、乘船或使用航线卡指定步数，买店扩建，同区连锁加租。可领取免租券和商会分红。最后一人或第 18 轮结束时总资产最高者胜。",
-  "version": "1.1.0",
+  "description": "沿 40 格海岸线掷骰环游，买地、竞拍、建楼、收租，和朋友交换地产与道具。每人初始 1500，经过起点领 200。默认 30 轮，首席可在首次行动前调整规则。每回合可经营一次、发起两笔交易。仅一人存续或轮数用尽时按净资产决胜。",
+  "version": "2.0.0",
   "sdkVersion": "1.0",
   "minPlayers": 2,
   "maxPlayers": 6,
-  "minutes": 20,
+  "minutes": 45,
   "entry": {
     "server": "server/main.js",
     "web": "web/index.html"

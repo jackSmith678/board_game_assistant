@@ -1,0 +1,15 @@
+{
+  "id": "tongzhuo.jiang_feng",
+  "name": "三国·江烽",
+  "author": "同桌",
+  "description": "江上烽烟起，十六将各显奇谋。每人二选一，每回合用两道军令出牌或弃牌点烽。冲阵夺烽，伏弩反制，密探辨友。2～3 人各自为战，4～8 人分属赤羽与青岚，奇数局另有孤舟。率先集齐本阵营烽火或成为最后存活的阵营即可获胜。最多八轮。",
+  "version": "1.0.0",
+  "sdkVersion": "1.0",
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "minutes": 15,
+  "entry": {
+    "server": "server/main.js",
+    "web": "web/index.html"
+  }
+}

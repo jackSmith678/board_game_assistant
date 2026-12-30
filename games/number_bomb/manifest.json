@@ -1,0 +1,15 @@
+{
+  "id": "tongzhuo.number_bomb",
+  "name": "数字炸弹",
+  "author": "同桌",
+  "description": "炸弹藏在 1～100 中，随机选出首位玩家，按座次轮流猜数。可选范围包含两端，猜小或猜大都会缩小范围。每人 20 秒，超时自动猜中间数（向下取整）。只剩一个数时限时 5 秒。猜中炸弹的人输，其余在场玩家获胜。",
+  "version": "1.0.0",
+  "sdkVersion": "1.0",
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "minutes": 3,
+  "entry": {
+    "server": "server/main.js",
+    "web": "web/index.html"
+  }
+}
