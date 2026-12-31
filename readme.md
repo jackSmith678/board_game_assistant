@@ -11,7 +11,7 @@
 | 3. 制作游戏 | [游戏开发](docs/game.md) | 在独立 SDK 目录中完成规则和界面，发布者签出游戏 ZIP。 |
 | 4. 安装并游玩 | [平台导入与联机验收](docs/platform.md#导入游戏并完成一局) | 通过两种入口分别验证安装，玩家扫码加入并完成一局。 |
 
-[开发文档索引](docs/readme.md) · [房主端工程](apps/host_app/) · [自动构建](.github/workflows/foundation.yml)
+[开发文档索引](docs/readme.md) · [房主端工程](apps/host_app/) · [手动构建](.github/workflows/foundation.yml)
 
 ## 已有游戏包时
 
